@@ -31,6 +31,9 @@ interface TwilioSuccessResponse {
   status?: string;
 }
 
+/** The only format that Twilio documents for `To`: no spaces, no punctuation, always a country code. */
+const E164_NUMBER = /^\+[1-9]\d{1,14}$/;
+
 export function createTwilioSmsProvider(
   options: CreateTwilioSmsProviderOptions
 ): OtpDelivery {
@@ -48,15 +51,42 @@ export function createTwilioSmsProvider(
         });
       }
 
+      if (!E164_NUMBER.test(request.recipient)) {
+        // With a second spelling of one address, a client could pass the send limit.
+        throw new OtpDeliveryError({
+          code: "INVALID_RECIPIENT",
+          deliveryOutcome: "DEFINITIVE_FAILURE",
+          message: "Twilio SMS recipient must be an E.164 number, for example +15551234567.",
+          provider: "twilio",
+          retryable: false
+        });
+      }
+
+      let body: URLSearchParams;
+
+      try {
+        body = new URLSearchParams({
+          Body: formatMessage(options, request),
+          From: options.from,
+          To: request.recipient
+        });
+      } catch (cause) {
+        // Nothing was sent, so this is not a transport error, and a retry gives the same result.
+        throw new OtpDeliveryError({
+          cause,
+          code: "MESSAGE_FORMAT_ERROR",
+          deliveryOutcome: "DEFINITIVE_FAILURE",
+          message: "Twilio SMS message formatter failed.",
+          provider: "twilio",
+          retryable: false
+        });
+      }
+
       let response: TwilioHttpResponse;
 
       try {
         response = await options.httpClient.post(buildMessagesUrl(options), {
-          body: new URLSearchParams({
-            Body: formatMessage(options, request),
-            From: options.from,
-            To: request.recipient
-          }),
+          body,
           headers: {
             authorization: `Basic ${toBasicAuthToken(options.accountSid, options.authToken)}`,
             "content-type": "application/x-www-form-urlencoded"

@@ -10,6 +10,12 @@ Use `@otp-service/express` when your service already owns its Express routes and
 
 ## HTTP Semantics
 
+Generate responses map to:
+
+- `CHALLENGE_CREATED` -> `201`
+- `SEND_LIMIT_EXCEEDED` -> `429` with a `Retry-After` header
+- validation errors -> `422`
+
 Verify responses map to:
 
 - `VERIFIED` -> `200`

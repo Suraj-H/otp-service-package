@@ -32,7 +32,7 @@ describe("core + testkit integration", () => {
       store
     });
 
-    const challenge = await service.generateChallenge({
+    await service.generateChallenge({
       channel: "sms",
       purpose: "LOGIN",
       recipient: "+15551234567"
@@ -43,7 +43,7 @@ describe("core + testkit integration", () => {
 
     await expect(
       service.verifyChallenge({
-        challengeId: challenge.challengeId,
+        challengeId: delivery.lastRequest().challengeId,
         otp: "123456"
       })
     ).resolves.toEqual({

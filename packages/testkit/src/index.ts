@@ -7,17 +7,21 @@ import type {
 
 export class InMemoryChallengeStore implements ChallengeStore {
   private readonly records = new Map<string, ChallengeRecord>();
+  private readonly sends = new Map<string, number[]>();
+
+  /** `clock` is used only for the send limit. */
+  constructor(private readonly clock: () => Date = () => new Date()) {}
 
   create(record: ChallengeRecord): Promise<void> {
     this.records.set(record.challengeId, structuredClone(record));
     return Promise.resolve();
   }
 
-  delete(challengeId: string): Promise<void> {
-    this.records.delete(challengeId);
-    return Promise.resolve();
+  delete(challengeId: string): Promise<boolean> {
+    return Promise.resolve(this.records.delete(challengeId));
   }
 
+  /** Reads a record for test assertions. Not part of `ChallengeStore`. */
   get(challengeId: string): Promise<ChallengeRecord | null> {
     const record = this.records.get(challengeId);
     return Promise.resolve(record ? structuredClone(record) : null);
@@ -38,11 +42,32 @@ export class InMemoryChallengeStore implements ChallengeStore {
 
   reset(): void {
     this.records.clear();
+    this.sends.clear();
   }
 
-  update(record: ChallengeRecord): Promise<void> {
-    this.records.set(record.challengeId, structuredClone(record));
-    return Promise.resolve();
+  // Atomic: there is no await between the read and the write.
+  takeAttempt(challengeId: string): Promise<ChallengeRecord | null> {
+    const record = this.records.get(challengeId);
+    if (record === undefined) {
+      return Promise.resolve(null);
+    }
+
+    const before = structuredClone(record);
+    record.attemptsRemaining = Math.max(0, record.attemptsRemaining - 1);
+    return Promise.resolve(before);
+  }
+
+  // Atomic for the same reason. The list has the times of the newest sends, newest first.
+  takeSend(key: string, maxSends: number, windowMilliseconds: number): Promise<number> {
+    const now = this.clock().getTime();
+    const times = this.sends.get(key) ?? [];
+    const oldest = times[maxSends - 1];
+    if (oldest !== undefined && oldest + windowMilliseconds > now) {
+      return Promise.resolve(oldest + windowMilliseconds - now);
+    }
+
+    this.sends.set(key, [now, ...times].slice(0, maxSends));
+    return Promise.resolve(0);
   }
 }
 

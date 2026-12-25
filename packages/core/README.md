@@ -35,18 +35,46 @@ const otpService = createOtpService({
   policy: {
     maxVerifyAttempts: 3,
     otpLength: 6,
+    sendLimit: { maxSends: 3, windowSeconds: 600 }, // this is also the default
     ttlSeconds: 600
   },
   signer: hmacOtpSigner({ secret: process.env.OTP_SECRET! }),
   store: myStore
 });
 
-await otpService.generateChallenge({
+const result = await otpService.generateChallenge({
   channel: "email",
   purpose: "LOGIN",
   recipient: "user@example.com"
 });
+
+if (result.status === "SEND_LIMIT_EXCEEDED") {
+  // Nothing was sent. Try again after result.retryAfterSeconds.
+}
 ```
+
+### Send limit
+
+One recipient gets at most 3 codes in any 10 minutes. The limit is for all purposes together, because the purpose often comes from the client. A send that fails also counts.
+
+Set `policy.sendLimit` to change it. Use `false` only if your app limits sends itself: without a limit, an attacker gets new guesses with each new code.
+
+The limit ignores letter case and outer spaces. If you write your own `OtpDelivery`, accept only one spelling of each address, for example only E.164 phone numbers.
+
+### Custom `ChallengeStore`
+
+A store has four methods. `takeAttempt`, `delete` and `takeSend` must each be **one atomic operation** in your database. If they are not, parallel requests can pass the limits.
+
+| Method | Must do |
+| ------ | ------- |
+| `create(record)` | Save the record until `expiresAt` |
+| `takeAttempt(challengeId)` | Lower `attemptsRemaining` by one (not below 0), and return the record **from before** the change. Return `null` if there is no record |
+| `delete(challengeId)` | Return `true` only for the call that removed the record |
+| `takeSend(key, maxSends, windowMilliseconds)` | Count one send and return `0`, or count nothing and return the milliseconds until the next send is possible |
+
+SQL example for `takeAttempt` (PostgreSQL): lock the row with `SELECT … FOR UPDATE`, then update it in the same transaction.
+
+**Upgrade from 0.1:** replace `get` and `update` with `takeAttempt`, return a boolean from `delete`, and add `takeSend`. To limit sends in your app only, set `sendLimit: false`. Then `takeSend` is never called.
 
 ## Main exports
 
@@ -54,6 +82,7 @@ await otpService.generateChallenge({
 | Export                                                  | Role                                 |
 | ------------------------------------------------------- | ------------------------------------ |
 | `createOtpService`                                      | Build the headless OTP service       |
+| `DEFAULT_SEND_LIMIT`                                    | 3 sends in 600 seconds               |
 | `hmacOtpSigner`                                         | HMAC-based OTP hashing for storage   |
 | `OtpDeliveryError`                                      | Typed delivery failure from adapters |
 | Types: `ChallengeStore`, `OtpDelivery`, `OtpService`, … | Implement or consume contracts       |
