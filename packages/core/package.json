@@ -1,6 +1,6 @@
 {
   "name": "@otp-service/core",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "Framework-agnostic OTP domain logic for Node.js services.",
   "license": "MIT",

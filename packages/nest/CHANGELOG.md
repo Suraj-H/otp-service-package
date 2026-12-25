@@ -1,5 +1,14 @@
 # @otp-service/nest
 
+## 0.2.1
+
+### Patch Changes
+
+- f91f2a8: README corrections only, no code change. The examples compile, the links in the core README work, broken JSON is documented as `400`, the starter README names the Redis 6.0 requirement, and the Twilio README no longer recommends API keys, which the adapter does not support.
+- 897c4d6: `generate` answers `422` with `VALIDATION_ERROR` when the provider refuses the recipient format or the channel. Before, the answer was `500`. In Fastify this needs `fastifyOtpErrorHandler`, as for the other validation errors.
+- Updated dependencies [f91f2a8]
+  - @otp-service/core@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes
