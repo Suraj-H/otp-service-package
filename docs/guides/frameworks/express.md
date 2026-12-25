@@ -30,8 +30,20 @@ Verify responses map to:
 
 ```ts
 app.post("/otp/generate", createGenerateChallengeHandler({ otpService }));
-app.post("/otp/verify", createVerifyChallengeHandler({ otpService }));
+app.post("/otp/verify", createVerifyChallengeHandler({
+  otpService,
+  onVerified: async ({ purpose, recipient }, request, response) => {
+    // Use these values. The client controls the values in the request.
+    if (purpose === "LOGIN") await startSession(response, recipient); // your code
+  }
+}));
 ```
+
+## After a correct code
+
+`onVerified` is required. It runs on the server after a correct code and before the **200** response, with the `recipient`, `purpose` and `channel` that were verified. Log the user in there. It can set headers and cookies, but it must not send the response. The client gets only `challengeId` and `status`. If `onVerified` throws, the code stays used and the client gets no **200**.
+
+For your own response body, for example a token, call `otpService.verifyChallenge` in your own route. See [Who was verified](../security.md#who-was-verified).
 
 ## Reference
 

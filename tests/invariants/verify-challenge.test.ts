@@ -14,6 +14,8 @@ import { forEachInterleaving } from "../support/interleavings.js";
 const OTP = { right: "123456", wrong: "000000" } as const;
 type Guess = keyof typeof OTP;
 
+const INPUT = { channel: "sms", purpose: "LOGIN", recipient: "+15551234567" } as const;
+
 const START = Date.parse("2026-04-04T10:00:00.000Z");
 const TTL_SECONDS = 600;
 
@@ -137,7 +139,7 @@ async function startChallenge(store: ChallengeStore, maxVerifyAttempts: number, 
     },
     store
   });
-  await service.generateChallenge({ channel: "sms", purpose: "LOGIN", recipient: "+15551234567" });
+  await service.generateChallenge(INPUT);
 
   return { challengeId, compared, service };
 }
@@ -160,7 +162,7 @@ function expectedResult(
   model.attempts -= 1;
   if (guess === "right") {
     model.exists = false;
-    return { status: "VERIFIED" };
+    return { ...INPUT, status: "VERIFIED" };
   }
 
   return model.attempts === 0

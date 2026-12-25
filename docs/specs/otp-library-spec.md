@@ -153,7 +153,7 @@ Illustrative style:
 
 ```ts
 type VerifyOtpResult =
-  | { status: "VERIFIED"; challengeId: string }
+  | { status: "VERIFIED"; challengeId: string; channel: OtpChannel; purpose: string; recipient: string }
   | { status: "INVALID"; attemptsRemaining: number }
   | { status: "EXPIRED" }
   | { status: "ATTEMPTS_EXCEEDED" };
@@ -227,6 +227,7 @@ Test support requirements:
 - Keep the core package framework-agnostic
 - Use typed result states for OTP verification outcomes
 - Store only hashed OTP material, never plaintext OTP
+- Return the verified recipient and purpose to the server from the store, and never rely on values from the verify request
 - Make Redis the only required persistence layer in v1
 - Provide integration tests across all MVP framework packages
 - Keep public APIs small and documented

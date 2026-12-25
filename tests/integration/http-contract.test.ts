@@ -1,61 +1,12 @@
-import "reflect-metadata";
-
-import type { Server } from "node:http";
-import type { AddressInfo } from "node:net";
-
-import { NestFactory } from "@nestjs/core";
-import { FastifyAdapter } from "@nestjs/platform-fastify";
-import express from "express";
 import * as fc from "fast-check";
-import Fastify from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { createOtpService, hmacOtpSigner, type OtpService } from "@otp-service/core";
-import * as expressOtp from "@otp-service/express";
-import * as fastifyOtp from "@otp-service/fastify";
-import { createNestOtpModule } from "@otp-service/nest";
+import { createOtpService, hmacOtpSigner } from "@otp-service/core";
 import { createResendEmailProvider } from "@otp-service/provider-email-resend";
 import { createTwilioSmsProvider } from "@otp-service/provider-sms-twilio";
 import { InMemoryChallengeStore, RecordingDelivery } from "@otp-service/testkit";
 
-interface RunningApp {
-  close(): Promise<unknown>;
-  url: string;
-}
-
-/** Every supported framework must give the same HTTP answers. Add a new framework package here. */
-const frameworks: Record<string, (otpService: OtpService) => Promise<RunningApp>> = {
-  express: async (otpService) => {
-    const app = express();
-    app.use(express.json());
-    app.post("/otp/generate", expressOtp.createGenerateChallengeHandler({ otpService }));
-    app.post("/otp/verify", expressOtp.createVerifyChallengeHandler({ otpService }));
-    const server = await new Promise<Server>((resolve) => {
-      const listening = app.listen(0, "127.0.0.1", () => resolve(listening));
-    });
-    return {
-      close: () => new Promise((resolve) => server.close(resolve)),
-      url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-    };
-  },
-  fastify: async (otpService) => {
-    const app = Fastify();
-    app.setErrorHandler(fastifyOtp.fastifyOtpErrorHandler);
-    app.post("/otp/generate", fastifyOtp.createGenerateChallengeHandler({ otpService }));
-    app.post("/otp/verify", fastifyOtp.createVerifyChallengeHandler({ otpService }));
-    return { close: () => app.close(), url: await app.listen({ host: "127.0.0.1", port: 0 }) };
-  },
-  "nest on express": async (otpService) => {
-    const app = await NestFactory.create(createNestOtpModule({ otpService }), { logger: false });
-    await app.listen(0, "127.0.0.1");
-    return { close: () => app.close(), url: await app.getUrl() };
-  },
-  "nest on fastify": async (otpService) => {
-    const app = await NestFactory.create(createNestOtpModule({ otpService }), new FastifyAdapter(), { logger: false });
-    await app.listen(0, "127.0.0.1");
-    return { close: () => app.close(), url: await app.getUrl() };
-  }
-};
+import { frameworks, type RunningApp } from "../support/http-frameworks.js";
 
 describe("HTTP contract", () => {
   const delivery = new RecordingDelivery();
@@ -69,7 +20,7 @@ describe("HTTP contract", () => {
 
   beforeAll(async () => {
     for (const [name, start] of Object.entries(frameworks)) {
-      apps.set(name, await start(otpService));
+      apps.set(name, await start(otpService, () => undefined));
     }
   });
 
@@ -109,7 +60,9 @@ describe("HTTP contract", () => {
       store: new InMemoryChallengeStore()
     });
     const app = `${name} after a broken connection`;
-    apps.set(app, await (frameworks[name] as (typeof frameworks)[string])(service));
+    const verified: unknown[] = [];
+    const start = frameworks[name] as (typeof frameworks)[string];
+    apps.set(app, await start(service, (challenge) => void verified.push(challenge)));
 
     const { body, status } = await post(app, "generate", { channel: "sms", purpose: "LOGIN", recipient: "+15551234567" });
     expect(status).toBe(201);
@@ -117,6 +70,7 @@ describe("HTTP contract", () => {
     expect(Object.keys(body as object).sort()).toEqual(["challengeId", "expiresAt", "status"]);
     const { challengeId } = body as { challengeId: string };
     expect(await post(app, "verify", { challengeId, otp })).toMatchObject({ body: { status: "VERIFIED" }, status: 200 });
+    expect(verified).toEqual([expect.objectContaining({ purpose: "LOGIN", recipient: "+15551234567" })]);
   });
 
   it.each(Object.keys(frameworks))("%s sends 3 codes to one recipient, and then answers 429", async (name) => {
@@ -174,7 +128,7 @@ describe("HTTP contract", () => {
       if (start === undefined) {
         throw new Error(`Unknown framework ${name}`);
       }
-      apps.set(app, await start(service));
+      apps.set(app, await start(service, () => undefined));
 
       const requestsBefore = requests;
       for (const recipient of refused) {
@@ -209,7 +163,7 @@ describe("HTTP contract", () => {
     const policy = { maxVerifyAttempts: 3, otpLength: 6, ttlSeconds: 600 };
     const service = createOtpService({ delivery, policy, signer: hmacOtpSigner({ secret: "http-secret" }), store: new InMemoryChallengeStore() });
     const app = `${name} with a failing provider`;
-    apps.set(app, await start(service));
+    apps.set(app, await start(service, () => undefined));
 
     const response = await fetch(`${apps.get(app)?.url}/otp/generate`, {
       body: JSON.stringify({ channel: "sms", purpose: "LOGIN", recipient: "+15551234567" }),

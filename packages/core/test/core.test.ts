@@ -84,6 +84,9 @@ describe("@otp-service/core", () => {
 
     expect(result).toEqual({
       challengeId: "challenge-1",
+      channel: "email",
+      purpose: "VERIFY_EMAIL",
+      recipient: "alice@example.com",
       status: "VERIFIED"
     });
     expect(await store.get("challenge-1")).toBeNull();

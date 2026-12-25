@@ -54,6 +54,9 @@ describe("@otp-service/starter", () => {
       })
     ).resolves.toEqual({
       challengeId: "starter-sms",
+      channel: "sms",
+      purpose: "LOGIN",
+      recipient: "+15551234567",
       status: "VERIFIED"
     });
   });

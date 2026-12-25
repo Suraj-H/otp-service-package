@@ -33,6 +33,7 @@ export interface ChallengeStore {
   delete(challengeId: string): Promise<boolean>;
   /**
    * Uses one attempt and resolves to the record as it was before the call, or null if there is none.
+   * `verifyChallenge` returns `channel`, `purpose` and `recipient` from this record to the app.
    * `attemptsRemaining: 0` in the result means that no attempt was left to use.
    * Must not create a missing record, go below zero, or change the expiry.
    */
@@ -156,8 +157,20 @@ export interface VerifyChallengeInput {
   otp: string;
 }
 
+/**
+ * Who was verified, and for what. The values come from the store, exactly as `generateChallenge` got them.
+ * Use these values, not values from the verify request: the client controls that request.
+ */
+export interface VerifiedChallenge {
+  challengeId: string;
+  channel: OtpChannel;
+  purpose: string;
+  recipient: string;
+  status: "VERIFIED";
+}
+
 export type VerifyChallengeResult =
-  | { challengeId: string; status: "VERIFIED" }
+  | VerifiedChallenge
   | { attemptsRemaining: number; challengeId: string; status: "INVALID" }
   | { challengeId: string; status: "EXPIRED" }
   | { challengeId: string; status: "ATTEMPTS_EXCEEDED" };
@@ -246,6 +259,9 @@ export function createOtpService(options: CreateOtpServiceOptions): OtpService {
         };
       }
 
+      // A custom store can lose a field. Stop here, so the app never gets a VERIFIED without a recipient.
+      validateGenerateChallengeInput(record);
+
       if (record.expiresAt.getTime() <= clock().getTime()) {
         await options.store.delete(record.challengeId);
         return {
@@ -266,9 +282,19 @@ export function createOtpService(options: CreateOtpServiceOptions): OtpService {
       if (options.signer.verify(input.otp, record.otpHash)) {
         // Only the call that removes the record wins. For the others, the OTP is already used.
         const isFirstUse = await options.store.delete(record.challengeId);
+        if (!isFirstUse) {
+          return {
+            challengeId: record.challengeId,
+            status: "EXPIRED"
+          };
+        }
+
         return {
           challengeId: record.challengeId,
-          status: isFirstUse ? "VERIFIED" : "EXPIRED"
+          channel: record.channel,
+          purpose: record.purpose,
+          recipient: record.recipient,
+          status: "VERIFIED"
         };
       }
 

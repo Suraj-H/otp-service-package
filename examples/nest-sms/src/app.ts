@@ -1,10 +1,10 @@
 import "reflect-metadata";
 
-import { Module } from "@nestjs/common";
+import { Controller, Get, Headers, Module, UnauthorizedException } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
 
 import { createOtpService, hmacOtpSigner } from "@otp-service/core";
-import { createNestOtpModule, createOtpController, type NestOtpControllerClass } from "@otp-service/nest";
+import { createNestOtpModule } from "@otp-service/nest";
 import { InMemoryChallengeStore, RecordingDelivery, createDeterministicOtpGenerator } from "@otp-service/testkit";
 
 export interface CreateExampleNestAppOptions {
@@ -12,7 +12,6 @@ export interface CreateExampleNestAppOptions {
 }
 
 export interface ExampleNestApp {
-  controller: NestOtpControllerClass;
   delivery: RecordingDelivery;
   module: DynamicModule;
 }
@@ -35,17 +34,42 @@ export function createExampleNestApp(options: CreateExampleNestAppOptions = {}):
     store: new InMemoryChallengeStore()
   });
 
-  const controller = createOtpController();
-  const otpModule = createNestOtpModule({ otpService });
-  otpModule.controllers = [controller];
+  // The phone number or email address of each session. A real app keeps this in its session store.
+  const sessions = new Map<string, string>();
+
+  const otpModule = createNestOtpModule({
+    // Log in the recipient that the library verified, never one from the request.
+    onVerified: ({ purpose, recipient }, _request, response) => {
+      if (purpose === "LOGIN") {
+        const sessionId = crypto.randomUUID();
+        sessions.set(sessionId, recipient);
+        // Add `Secure` when you use HTTPS.
+        response.header("set-cookie", `session=${sessionId}; Path=/; HttpOnly; SameSite=Lax`);
+      }
+    },
+    otpService
+  });
+
+  @Controller()
+  class ProfileController {
+    @Get("me")
+    me(@Headers("cookie") cookie?: string): { recipient: string } {
+      const recipient = sessions.get(/\bsession=([^;]+)/.exec(cookie ?? "")?.[1] ?? "");
+      if (recipient === undefined) {
+        throw new UnauthorizedException();
+      }
+
+      return { recipient };
+    }
+  }
 
   @Module({
+    controllers: [ProfileController],
     imports: [otpModule]
   })
   class ExampleAppModule {}
 
   return {
-    controller,
     delivery,
     module: {
       imports: [otpModule],

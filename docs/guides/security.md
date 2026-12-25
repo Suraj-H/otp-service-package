@@ -10,6 +10,8 @@ The current implementation is designed so that:
 - OTP comparison uses a constant-time path through the signer
 - parallel verify requests cannot pass the attempt limit or use one OTP twice (see [invariants.md](../invariants.md) for the proof and its assumptions)
 - one recipient gets at most 3 codes in 10 minutes by default, also with parallel requests and with a different `purpose` in each request
+- a `VERIFIED` result says which recipient, purpose and channel were verified, from the store and not from the verify request
+- the ready-made verify routes do not send the recipient or the purpose back to the client
 - Redis stores challenge metadata plus the OTP hash, not the OTP itself
 - framework packages do not add OTP logic outside the core lifecycle
 - provider adapters validate provider responses instead of trusting them blindly
@@ -18,11 +20,42 @@ The current implementation is designed so that:
 
 You still need to:
 
+- log in the verified recipient, for the verified purpose (see [Who was verified](#who-was-verified))
 - inject the signer secret from your own secret-management path
 - authenticate and authorize your OTP endpoints
 - limit requests per client, for example per IP address: the send limit is per recipient, so it does not stop one client that requests codes for many recipients
 - avoid logging raw request bodies that may contain submitted OTPs
 - log provider failures safely: use `onDeliveryUnknown`, and do not log `error.cause` without a check (see [delivery-failures.md](delivery-failures.md))
+
+## Who was verified
+
+A correct code proves one thing: the person can read messages for the recipient that `generateChallenge` got. Use the recipient and the purpose from the library. The client controls the verify request, so a phone number, email address or purpose in it proves nothing.
+
+With the ready-made routes, do this in `onVerified`:
+
+```ts
+createVerifyChallengeHandler({
+  otpService,
+  onVerified: async ({ purpose, recipient }, request, response) => {
+    if (purpose !== "LOGIN") return;
+    await startSession(response, recipient); // your code
+  }
+});
+```
+
+In your own route, use the result of `verifyChallenge`:
+
+```ts
+const result = await otpService.verifyChallenge({ challengeId, otp });
+if (result.status === "VERIFIED" && result.purpose === "LOGIN") {
+  return { token: await createToken(result.recipient) }; // your code
+}
+```
+
+- **Check the purpose.** The generate request often comes from the client, so the client can choose any purpose.
+- **Finish on the server, in the same request.** Do not let the client send "I am verified" in a second request.
+- **Compare addresses in one format.** `recipient` is the text that `generateChallenge` got. For example, the letter case of an email address can be different from the one in your database.
+- **Do not send the full result to the client or to your logs.** It contains a phone number or an email address.
 
 ## Secrets
 
@@ -68,7 +101,7 @@ Redis is the short-lived source of truth for challenge state in v1. Redis 6.0 or
 Recommended practice:
 
 - use one key prefix, and one OTP service, for all OTP purposes of an app. The send limit is counted for each key prefix, so with 3 prefixes one recipient can get 3 times the codes
-- `VERIFIED` does not say which user or purpose it is for. When you generate a challenge, save its `challengeId` with the user and the purpose on your server, and check both when you verify
+- to keep the purposes apart, check the `purpose` of the `VERIFIED` result (see [Who was verified](#who-was-verified))
 - keep TTL short unless your product requirement says otherwise
 - avoid reusing OTP Redis namespaces across unrelated apps
 

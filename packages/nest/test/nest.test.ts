@@ -32,8 +32,8 @@ describe("@otp-service/nest", () => {
       store: new InMemoryChallengeStore()
     });
 
-    const ControllerClass = createOtpController();
-    const otpModule = createNestOtpModule({ otpService });
+    const ControllerClass = createOtpController({ onVerified: () => undefined });
+    const otpModule = createNestOtpModule({ onVerified: () => undefined, otpService });
     otpModule.controllers = [ControllerClass];
 
     const moduleRef = await Test.createTestingModule({
@@ -57,7 +57,7 @@ describe("@otp-service/nest", () => {
     expect(delivery.lastRequest().otp).toBe("123456");
 
     await expect(
-      controller.verifyChallenge({ challengeId: "challenge-nest", otp: "123456" }, response)
+      controller.verifyChallenge({ challengeId: "challenge-nest", otp: "123456" }, response, {})
     ).resolves.toEqual({
       challengeId: "challenge-nest",
       status: "VERIFIED"
@@ -78,8 +78,8 @@ describe("@otp-service/nest", () => {
       store: new InMemoryChallengeStore()
     });
 
-    const ControllerClass = createOtpController();
-    const otpModule = createNestOtpModule({ otpService });
+    const ControllerClass = createOtpController({ onVerified: () => undefined });
+    const otpModule = createNestOtpModule({ onVerified: () => undefined, otpService });
     otpModule.controllers = [ControllerClass];
 
     const moduleRef = await Test.createTestingModule({

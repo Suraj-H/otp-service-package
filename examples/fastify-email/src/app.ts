@@ -40,9 +40,28 @@ export function createExampleFastifyApp(
     store: new InMemoryChallengeStore()
   });
 
+  // The phone number or email address of each session. A real app keeps this in its session store.
+  const sessions = new Map<string, string>();
+
   app.setErrorHandler(fastifyOtpErrorHandler);
   app.post("/otp/generate", createGenerateChallengeHandler({ otpService }));
-  app.post("/otp/verify", createVerifyChallengeHandler({ otpService }));
+  app.post("/otp/verify", createVerifyChallengeHandler({
+    // Log in the recipient that the library verified, never one from the request.
+    onVerified: ({ purpose, recipient }, _request, reply) => {
+      if (purpose === "LOGIN") {
+        const sessionId = crypto.randomUUID();
+        sessions.set(sessionId, recipient);
+        // Add `Secure` when you use HTTPS.
+        reply.header("set-cookie", `session=${sessionId}; Path=/; HttpOnly; SameSite=Lax`);
+      }
+    },
+    otpService
+  }));
+  app.get("/me", (request, reply) => {
+    const sessionId = /\bsession=([^;]+)/.exec(request.headers.cookie ?? "")?.[1];
+    const recipient = sessions.get(sessionId ?? "");
+    return reply.status(recipient === undefined ? 401 : 200).send({ recipient });
+  });
   app.get("/otp/debug/deliveries", () => ({
     deliveries: delivery.requests
   }));

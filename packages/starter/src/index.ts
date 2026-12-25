@@ -108,6 +108,7 @@ export type {
   OtpService,
   OtpSigner,
   SendLimit,
+  VerifiedChallenge,
   VerifyChallengeInput,
   VerifyChallengeResult
 } from "@otp-service/core";
