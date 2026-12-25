@@ -113,14 +113,25 @@ describe("HTTP contract", () => {
     }
   });
 
-  it("is the same in every framework for any JSON object", async () => {
+  // Fastify refuses these keys before our code runs, to stop prototype pollution. The other body parsers accept them.
+  it.each(Object.keys(frameworks))("%s refuses a body with a prototype key", async (name) => {
+    const sentBefore = delivery.requests.length;
+    const status = name.endsWith("fastify") ? 400 : 422;
+    for (const purpose of [{ ["__proto__"]: 0 }, { constructor: { prototype: 0 } }]) {
+      const request = { channel: "sms", purpose, recipient: `prototype key on ${name}` };
+      expect(await post(name, "generate", request)).toMatchObject({ status });
+    }
+    expect(delivery.requests).toHaveLength(sentBefore);
+  });
+
+  it("is the same in every framework for any JSON object without a prototype key", async () => {
     const text = fc.oneof(fc.string(), fc.constantFrom("sms", "email", " "), fc.jsonValue({ maxDepth: 1 }));
     // Some fields are always missing or wrong here, so no request creates a challenge.
     const body = fc.oneof(
       fc.record({ channel: text, purpose: text, recipient: fc.constantFrom("", " ", null, 1) }, { requiredKeys: [] }),
       fc.record({ challengeId: text, otp: text }, { requiredKeys: [] }),
       fc.array(text, { maxLength: 2 })
-    );
+    ).filter((payload) => !JSON.stringify(payload).includes('"__proto__":'));
 
     await fc.assert(
       fc.asyncProperty(fc.constantFrom("generate", "verify"), body, async (route, payload) => {

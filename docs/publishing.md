@@ -29,10 +29,12 @@ npm trusts the workflow file `ci.yml` of this repository, so no secret can expir
 
 ```bash
 for p in core express fastify nest provider-email-resend provider-sms-twilio redis-store starter testkit; do
-  npx npm@11 trust github "@otp-service/$p" --file ci.yml --repo Suraj-H/otp-service-package --allow-publish --yes
+  npx -y npm@11.21.3 trust github "@otp-service/$p" --file ci.yml --repo Suraj-H/otp-service-package --allow-publish --yes
+  sleep 2 # npm limits the request rate.
 done
 ```
 
+- Keep the exact npm version. With `npm@11`, `npx` can use an older npm from your computer, which does not know `--allow-publish`.
 - **Do this just before a release.** npm removes a new link if there is no publish within 2 days.
 - npm does not check the names when you save them. A mistake shows only at the publish step.
 - If you rename `ci.yml` or the repository, link the packages again.
