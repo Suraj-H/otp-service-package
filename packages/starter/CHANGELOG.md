@@ -1,5 +1,41 @@
 # @otp-service/starter
 
+## 0.3.0
+
+### Minor Changes
+
+- a5aa76d: **Fix:** a code that arrives now works, also when the provider sent it and then failed.
+  
+  After a timeout, a broken connection, a 5xx or a broken answer, the user can still get the code. Before, `generateChallenge` threw without the `challengeId`, and after a 5xx it also removed the challenge, so the code could not work. Now it returns `CHALLENGE_CREATED`, and the HTTP routes answer `201`.
+  
+  **New:** pass `onDeliveryUnknown` to log these failures. Without it, Node.js prints a warning. `deliveryOutcomeOf` helps you write your own delivery adapter.
+  
+  **Breaking:**
+  
+  - `generateChallenge` no longer throws for `OUTCOME_UNKNOWN`, or for an error of a custom adapter that is not an `OtpDeliveryError`. It throws only for `DEFINITIVE_FAILURE`. If you log or count these errors in a `catch`, move that code to `onDeliveryUnknown`.
+  - A 5xx, 408, 409 or 3xx answer is now `OUTCOME_UNKNOWN`. A refused connection, a DNS error and a connect timeout are now `DEFINITIVE_FAILURE`, and the challenge is removed.
+  
+  Set a timeout in your HTTP client, and do not retry in it. See the guide "When a send fails".
+- df8ef57: **A `VERIFIED` result now says who was verified, and for what.** It has `recipient`, `purpose` and `channel`, exactly as `generateChallenge` got them. Use these values to log a user in. Do not use a recipient or purpose from the verify request, because the client controls it.
+  
+  **Breaking:**
+  
+  - Express, Fastify and Nest: the verify route needs `onVerified`. It runs on the server after a correct code and before the `200` response. Log the user in there. The HTTP response did not change: the client still gets only `challengeId` and `status`.
+  - Your own routes: do not send the full `verifyChallenge` result to the client. It now contains the recipient.
+  - Nest: `createOtpController(pathPrefix)` is now `createOtpController({ onVerified, pathPrefix })`. If you call `controller.verifyChallenge` directly, pass the request as the third argument.
+  - Custom stores: `verifyChallenge` throws if `takeAttempt` returns a record without its `channel`, `purpose` or `recipient`.
+  
+  Redis needs no migration. Codes that 0.2 sent stay valid after the upgrade.
+
+### Patch Changes
+
+- Updated dependencies [a5aa76d]
+- Updated dependencies [df8ef57]
+  - @otp-service/core@0.3.0
+  - @otp-service/provider-email-resend@0.3.0
+  - @otp-service/provider-sms-twilio@0.3.0
+  - @otp-service/redis-store@0.2.2
+
 ## 0.2.1
 
 ### Patch Changes
