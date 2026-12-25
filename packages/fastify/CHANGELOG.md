@@ -1,5 +1,13 @@
 # @otp-service/fastify
 
+## 0.2.1
+
+### Patch Changes
+
+- 897c4d6: `generate` answers `422` with `VALIDATION_ERROR` when the provider refuses the recipient format or the channel. Before, the answer was `500`. In Fastify this needs `fastifyOtpErrorHandler`, as for the other validation errors.
+- Updated dependencies [f91f2a8]
+  - @otp-service/core@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes

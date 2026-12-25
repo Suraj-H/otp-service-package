@@ -47,6 +47,8 @@ const client: RedisStoreClient = {
 
 The store uses the keys `<keyPrefix>:*` for challenges and `<keyPrefix>-sends:*` for the send limit. If you use a Redis ACL, allow both. All keys expire.
 
+Use one `keyPrefix` for all OTP purposes of an app. The send limit is counted for each prefix, so more prefixes give one recipient more codes.
+
 ## Exports
 
 | Export | Purpose |

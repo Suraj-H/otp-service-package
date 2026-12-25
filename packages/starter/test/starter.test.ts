@@ -91,7 +91,7 @@ describe("@otp-service/starter", () => {
     expect(redis.lastExpirationMilliseconds).toBe(120_000);
     expect(resend.lastPayload).toMatchObject({
       from: "no-reply@example.com",
-      subject: "RESET_PASSWORD OTP",
+      subject: "Your OTP",
       to: ["alice@example.com"]
     });
     expect(JSON.stringify(resend.lastPayload)).toContain("654321");

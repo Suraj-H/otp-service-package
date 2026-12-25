@@ -14,6 +14,8 @@ import { createOtpService, hmacOtpSigner, type OtpService } from "@otp-service/c
 import * as expressOtp from "@otp-service/express";
 import * as fastifyOtp from "@otp-service/fastify";
 import { createNestOtpModule } from "@otp-service/nest";
+import { createResendEmailProvider } from "@otp-service/provider-email-resend";
+import { createTwilioSmsProvider } from "@otp-service/provider-sms-twilio";
 import { InMemoryChallengeStore, RecordingDelivery } from "@otp-service/testkit";
 
 interface RunningApp {
@@ -111,6 +113,85 @@ describe("HTTP contract", () => {
       expect(Number(retryAfter)).toBeGreaterThan(590);
       expect(Number(retryAfter)).toBeLessThanOrEqual(600);
     }
+  });
+
+  it.each(Object.keys(frameworks))("%s answers 422 when the provider refuses the recipient or the channel", async (name) => {
+    let requests = 0;
+    const httpClient = {
+      post: () => {
+        requests += 1;
+        return Promise.resolve({ json: () => Promise.resolve({ id: "email_1", sid: "SM1" }), status: 200 });
+      }
+    };
+    const cases = [
+      {
+        channel: "sms",
+        delivery: createTwilioSmsProvider({ accountSid: "AC1", authToken: "token", from: "+15550000000", httpClient }),
+        otherChannel: "email",
+        refused: ["+1 555 123 4567", "5551234567", "user@example.com"],
+        valid: "+15551234567"
+      },
+      {
+        channel: "email",
+        delivery: createResendEmailProvider({ apiKey: "key", from: "otp@example.com", httpClient }),
+        otherChannel: "sms",
+        refused: ["User <user@example.com>", "user@example", "+15551234567"],
+        valid: "user@example.com"
+      }
+    ];
+
+    for (const { channel, delivery, otherChannel, refused, valid } of cases) {
+      const store = new InMemoryChallengeStore();
+      const app = `${name} with ${channel}`;
+      const policy = { maxVerifyAttempts: 3, otpLength: 6, ttlSeconds: 600 };
+      const service = createOtpService({ delivery, policy, signer: hmacOtpSigner({ secret: "http-secret" }), store });
+      const start = frameworks[name];
+      if (start === undefined) {
+        throw new Error(`Unknown framework ${name}`);
+      }
+      apps.set(app, await start(service));
+
+      const requestsBefore = requests;
+      for (const recipient of refused) {
+        expect(await post(app, "generate", { channel, purpose: "LOGIN", recipient })).toMatchObject({
+          body: { error: { code: "VALIDATION_ERROR", message: "Generate challenge recipient format is not valid for the channel." } },
+          status: 422
+        });
+      }
+      expect(await post(app, "generate", { channel: otherChannel, purpose: "LOGIN", recipient: valid })).toMatchObject({
+        body: { error: { code: "VALIDATION_ERROR", message: "Generate challenge channel is not supported." } },
+        status: 422
+      });
+      expect(requests).toBe(requestsBefore);
+      expect(store.list()).toEqual([]);
+
+      expect(await post(app, "generate", { channel, purpose: "LOGIN", recipient: valid })).toMatchObject({ status: 201 });
+      expect(requests).toBe(requestsBefore + 1);
+    }
+  });
+
+  it.each(Object.keys(frameworks))("%s still answers 500 when the provider fails", async (name) => {
+    const start = frameworks[name];
+    if (start === undefined) {
+      throw new Error(`Unknown framework ${name}`);
+    }
+    const delivery = createTwilioSmsProvider({
+      accountSid: "AC1",
+      authToken: "token",
+      from: "+15550000000",
+      httpClient: { post: () => Promise.resolve({ json: () => Promise.resolve({}), status: 401 }) }
+    });
+    const policy = { maxVerifyAttempts: 3, otpLength: 6, ttlSeconds: 600 };
+    const service = createOtpService({ delivery, policy, signer: hmacOtpSigner({ secret: "http-secret" }), store: new InMemoryChallengeStore() });
+    const app = `${name} with a failing provider`;
+    apps.set(app, await start(service));
+
+    const response = await fetch(`${apps.get(app)?.url}/otp/generate`, {
+      body: JSON.stringify({ channel: "sms", purpose: "LOGIN", recipient: "+15551234567" }),
+      headers: { "content-type": "application/json" },
+      method: "POST"
+    });
+    expect(response.status).toBe(500);
   });
 
   // Fastify refuses these keys before our code runs, to stop prototype pollution. The other body parsers accept them.

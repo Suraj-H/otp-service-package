@@ -1,5 +1,14 @@
 # @otp-service/provider-sms-twilio
 
+## 0.2.1
+
+### Patch Changes
+
+- f91f2a8: README corrections only, no code change. The examples compile, the links in the core README work, broken JSON is documented as `400`, the starter README names the Redis 6.0 requirement, and the Twilio README no longer recommends API keys, which the adapter does not support.
+- 897c4d6: The default message no longer contains the `purpose`. The text is now `Your OTP is 123456. It expires at …`, and the default email subject is `Your OTP`. If you want other text, pass a formatter, and read "Message Text" in the security guide first. **We recommend this update for all apps that use the default message.**
+- Updated dependencies [f91f2a8]
+  - @otp-service/core@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes
