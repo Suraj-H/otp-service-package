@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: corepack enable && pnpm install --frozen-lockfile
@@ -35,7 +35,7 @@ jobs:
       REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       # Redis 6.0 is the oldest version that redis-store supports. It downloads during the install.
@@ -77,15 +77,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24 # Trusted publishing needs npm 11.5.1 or later. Node 22 has npm 10.
       - run: corepack enable && pnpm install --frozen-lockfile
-      - uses: changesets/action@v1
+      - uses: changesets/action@v2 # Needs Changesets CLI 3.
         with:
-          version: pnpm run ci:version
-          publish: pnpm run ci:publish
-          title: "chore: version packages"
-          commit: "chore: version packages"
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          version-script: pnpm run ci:version
+          publish-script: pnpm run ci:publish
+          pr-title: "chore: version packages"
+          commit-message: "chore: version packages"
