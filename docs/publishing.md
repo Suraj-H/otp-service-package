@@ -47,7 +47,11 @@ See the npm docs: [trusted publishers](https://docs.npmjs.com/trusted-publishers
 
 ## 3. CI before release
 
-The `release` job starts only when the `lint` and `test` jobs pass on the same commit. `test` includes `verify:publishability`. Prefer **branch protection** too: require `lint`, `test` and `audit` before merging.
+The `release` job starts only when the `lint` and `test` jobs pass on the same commit. `test` includes `verify:publishability`.
+`main` has a [ruleset](https://github.com/Suraj-H/otp-service-package/settings/rules): `lint`, `test` and `audit` must pass on the last commit of a pull request, and the branch must be up to date with `main`. Nobody can bypass it.
+
+- The ruleset finds the checks by job name. If you rename one of these jobs in `ci.yml`, change the ruleset too, or no pull request can be merged.
+- Do not require `release`. It is skipped on pull requests, and GitHub counts a skipped job as passed.
 
 ## 4. Version line: **0.1.0** first
 
@@ -59,8 +63,9 @@ On every push to **`main`**:
 
 1. After `lint` and `test` pass, the **`release`** job runs `changesets/action`.
 2. If there are **pending changeset files**, it opens or updates a PR titled **“chore: version packages”** (versions + `CHANGELOG.md` per package, lockfile updated via `pnpm run ci:version`).
-3. **Merge that PR** when ready.
-4. On the next push to **`main`** (the merge commit), if there is nothing left to version but there are **unpublished versions**, the action runs **`pnpm run ci:publish`** (`pnpm build` then `changeset publish`).
+3. **Start its checks:** open the PR and click **Approve workflows to run**. GitHub does not start checks by itself for a PR that the bot opens or updates. Each new push to `main` updates the PR and needs a new click, so do this last.
+4. **Merge that PR** when `lint`, `test` and `audit` are green. This publishes to npm.
+5. On the next push to **`main`** (the merge commit), if there is nothing left to version but there are **unpublished versions**, the action runs **`pnpm run ci:publish`** (`pnpm build` then `changeset publish`).
 
 If the packages are not linked (section 2), the publish step fails and publishes nothing. Link them before you merge the version PR.
 
