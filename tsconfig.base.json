@@ -16,15 +16,6 @@
     "noImplicitOverride": true,
     "skipLibCheck": true,
     "paths": {
-      "@nestjs/common": [
-        "node_modules/@nestjs/common/index.d.ts"
-      ],
-      "@nestjs/core": [
-        "node_modules/@nestjs/core/index.d.ts"
-      ],
-      "@nestjs/testing": [
-        "node_modules/@nestjs/testing/index.d.ts"
-      ],
       "@otp-service/core": [
         "packages/core/src/index.ts"
       ],
@@ -51,12 +42,6 @@
       ],
       "@otp-service/testkit": [
         "packages/testkit/src/index.ts"
-      ],
-      "reflect-metadata": [
-        "node_modules/reflect-metadata/index.d.ts"
-      ],
-      "rxjs": [
-        "node_modules/rxjs/dist/types/index.d.ts"
       ]
     },
     "types": [
