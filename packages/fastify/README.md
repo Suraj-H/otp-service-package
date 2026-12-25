@@ -24,13 +24,25 @@ import {
 
 const app = Fastify();
 app.post("/otp/generate", createGenerateChallengeHandler({ otpService }));
-app.post("/otp/verify", createVerifyChallengeHandler({ otpService }));
+app.post("/otp/verify", createVerifyChallengeHandler({
+  otpService,
+  onVerified: async ({ purpose, recipient }, request, reply) => {
+    // Use these values. The client controls the values in the request.
+    if (purpose === "LOGIN") await startSession(reply, recipient); // your code
+  }
+}));
 app.setErrorHandler(fastifyOtpErrorHandler);
 ```
 
 ### Request bodies
 
 Same contract as Express helpers: **generate** expects `channel`, `purpose`, `recipient`; **verify** expects `challengeId`, `otp`. **generate** gives **429** with a `Retry-After` header when the recipient reached the send limit. With `fastifyOtpErrorHandler`, a missing or invalid field, and a recipient or channel that the provider refuses, give **422**. Optional **`mapBody`** customizes parsing.
+
+### `onVerified`
+
+`onVerified` is required. It runs on the server after a correct code and before the **200** response, with the `recipient`, `purpose` and `channel` that were verified. Log the user in there. It can set headers and cookies, but it must not send the response. The client gets only `challengeId` and `status`. If `onVerified` throws, the code stays used and the client gets no **200**.
+
+For your own response body, for example a token, call `otpService.verifyChallenge` in your own route. See [Who was verified](https://github.com/Suraj-H/otp-service-package/blob/main/docs/guides/security.md#who-was-verified).
 
 ## Exports
 

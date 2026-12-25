@@ -36,7 +36,7 @@ describe("@otp-service/fastify", () => {
     const app = Fastify();
     app.setErrorHandler(fastifyOtpErrorHandler);
     app.post("/otp/generate", createGenerateChallengeHandler({ otpService }));
-    app.post("/otp/verify", createVerifyChallengeHandler({ otpService }));
+    app.post("/otp/verify", createVerifyChallengeHandler({ onVerified: () => undefined, otpService }));
 
     const generateResponse = await app.inject({
       method: "POST",
@@ -131,7 +131,7 @@ describe("@otp-service/fastify", () => {
 
     const app = Fastify();
     app.setErrorHandler(fastifyOtpErrorHandler);
-    app.post("/otp/verify", createVerifyChallengeHandler({ otpService }));
+    app.post("/otp/verify", createVerifyChallengeHandler({ onVerified: () => undefined, otpService }));
 
     const invalidResponse = await app.inject({
       method: "POST",

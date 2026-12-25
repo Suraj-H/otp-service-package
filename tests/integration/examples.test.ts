@@ -39,17 +39,23 @@ describe("examples", () => {
         exited.then(() => Promise.reject(new Error(`${name} stopped before it was ready:\n${output}`)))
       ]);
 
+      const recipient = name.includes("email") ? "user@example.com" : "+15551234567";
       const generated = await post(port, "generate", {
-        ...(name.includes("email")
-          ? { channel: "email", recipient: "user@example.com" }
-          : { channel: "sms", recipient: "+15551234567" }),
-        purpose: "LOGIN"
+        channel: name.includes("email") ? "email" : "sms",
+        purpose: "LOGIN",
+        recipient
       });
       expect(generated.status).toBe(201);
       const { challengeId } = generated.body as { challengeId: string };
 
       expect((await post(port, "verify", { challengeId, otp: "999999" })).status).toBe(400);
-      expect((await post(port, "verify", { challengeId, otp: "123456" })).status).toBe(200);
+      const verified = await post(port, "verify", { challengeId, otp: "123456", recipient: "someone else" });
+      expect(verified.status).toBe(200);
+
+      const me = `http://127.0.0.1:${port}/me`;
+      expect((await fetch(me)).status).toBe(401);
+      const profile = await fetch(me, { headers: { cookie: verified.cookie } });
+      expect(await profile.json()).toEqual({ recipient });
     } finally {
       server.kill();
       await exited;
@@ -76,11 +82,15 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-async function post(port: number, route: string, body: unknown): Promise<{ body: unknown; status: number }> {
+async function post(port: number, route: string, body: unknown): Promise<{ body: unknown; cookie: string; status: number }> {
   const response = await fetch(`http://127.0.0.1:${port}/otp/${route}`, {
     body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
     method: "POST"
   });
-  return { body: await response.json(), status: response.status };
+  return {
+    body: await response.json(),
+    cookie: response.headers.get("set-cookie") ?? "",
+    status: response.status
+  };
 }

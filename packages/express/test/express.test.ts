@@ -36,7 +36,7 @@ describe("@otp-service/express", () => {
     const app = express();
     app.use(express.json());
     app.post("/otp/generate", createGenerateChallengeHandler({ otpService }));
-    app.post("/otp/verify", createVerifyChallengeHandler({ otpService }));
+    app.post("/otp/verify", createVerifyChallengeHandler({ onVerified: () => undefined, otpService }));
 
     const generateResponse = await invokeJsonHandler(
       createGenerateChallengeHandler({ otpService }),
@@ -56,7 +56,7 @@ describe("@otp-service/express", () => {
     expect(delivery.lastRequest().otp).toBe("123456");
 
     const verifyResponse = await invokeJsonHandler(
-      createVerifyChallengeHandler({ otpService }),
+      createVerifyChallengeHandler({ onVerified: () => undefined, otpService }),
       {
         challengeId: "challenge-express",
         otp: "123456"
@@ -128,10 +128,10 @@ describe("@otp-service/express", () => {
 
     const app = express();
     app.use(express.json());
-    app.post("/otp/verify", createVerifyChallengeHandler({ otpService }));
+    app.post("/otp/verify", createVerifyChallengeHandler({ onVerified: () => undefined, otpService }));
 
     const invalidResponse = await invokeJsonHandler(
-      createVerifyChallengeHandler({ otpService }),
+      createVerifyChallengeHandler({ onVerified: () => undefined, otpService }),
       {
         challengeId: "challenge-express",
         otp: "000000"
@@ -145,7 +145,7 @@ describe("@otp-service/express", () => {
     });
 
     const expiredResponse = await invokeJsonHandler(
-      createVerifyChallengeHandler({ otpService }),
+      createVerifyChallengeHandler({ onVerified: () => undefined, otpService }),
       {
         challengeId: "missing-challenge",
         otp: "000000"
