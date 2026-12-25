@@ -19,7 +19,7 @@ Starter already depends on **`@otp-service/core`**, **`redis-store`**, and both 
 ## When to use
 
 - You want **Redis** for challenge state and a **supported** email/SMS provider with minimal wiring.
-- You are okay with starter defaults for policy (length, TTL, max attempts); override via options where exposed.
+- You are okay with starter defaults for policy (length, TTL, max attempts, send limit); override via options where exposed.
 
 **Avoid** starter if you need a custom store, custom signer design, or non-Resend/Twilio delivery — assemble **`createOtpService`** manually from **`@otp-service/core`** instead.
 

@@ -77,6 +77,7 @@ Starter policy defaults:
 - OTP length: `6`
 - TTL: `600` seconds
 - max verify attempts: `3`
+- send limit: `3` codes for one recipient in `600` seconds
 
 Override them only when you have a concrete product or security reason.
 

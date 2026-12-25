@@ -76,7 +76,8 @@ describe("HTTP contract", () => {
   });
 
   it.each(Object.keys(frameworks))("%s maps each verify result to its own status code", async (name) => {
-    const generated = await post(name, "generate", { channel: "sms", purpose: "LOGIN", recipient: "+15551234567" });
+    const request = { channel: "sms", purpose: "LOGIN", recipient: `verify on ${name}` };
+    const generated = await post(name, "generate", request);
     expect(generated).toMatchObject({ body: { status: "CHALLENGE_CREATED" }, status: 201 });
 
     const { challengeId, otp } = delivery.lastRequest();
@@ -85,10 +86,31 @@ describe("HTTP contract", () => {
     expect(await post(name, "verify", { challengeId, otp })).toMatchObject({ body: { status: "VERIFIED" }, status: 200 });
     expect(await post(name, "verify", { challengeId, otp })).toMatchObject({ body: { status: "EXPIRED" }, status: 410 });
 
-    await post(name, "generate", { channel: "sms", purpose: "LOGIN", recipient: "+15551234567" });
+    await post(name, "generate", request);
     const second = { challengeId: delivery.lastRequest().challengeId, otp: "wrong" };
     await post(name, "verify", second);
     expect(await post(name, "verify", second)).toMatchObject({ body: { status: "ATTEMPTS_EXCEEDED" }, status: 429 });
+  });
+
+  it.each(Object.keys(frameworks))("%s sends 3 codes to one recipient, and then answers 429", async (name) => {
+    const recipient = `limit on ${name}`;
+    const sentBefore = delivery.requests.length;
+    const answers = await Promise.all(
+      Array.from({ length: 30 }, (_, index) =>
+        // The client controls every field, so a new purpose or channel must not give new sends.
+        post(name, "generate", { channel: index % 2 ? "sms" : "email", purpose: `LOGIN${index}`, recipient })
+      )
+    );
+
+    expect(answers.filter((answer) => answer.status === 201)).toHaveLength(3);
+    expect(delivery.requests.length - sentBefore).toBe(3);
+    const refused = answers.filter((answer) => answer.status === 429);
+    expect(refused).toHaveLength(27);
+    for (const { body, retryAfter } of refused) {
+      expect(body).toEqual({ retryAfterSeconds: Number(retryAfter), status: "SEND_LIMIT_EXCEEDED" });
+      expect(Number(retryAfter)).toBeGreaterThan(590);
+      expect(Number(retryAfter)).toBeLessThanOrEqual(600);
+    }
   });
 
   it("is the same in every framework for any JSON object", async () => {
@@ -111,12 +133,16 @@ describe("HTTP contract", () => {
     );
   });
 
-  async function post(name: string, route: string, body: unknown): Promise<{ body: unknown; status: number }> {
+  async function post(name: string, route: string, body: unknown): Promise<{ body: unknown; retryAfter: string | null; status: number }> {
     const response = await fetch(`${apps.get(name)?.url}/otp/${route}`, {
       body: JSON.stringify(body),
       headers: { "content-type": "application/json" },
       method: "POST"
     });
-    return { body: await response.json(), status: response.status };
+    return {
+      body: await response.json(),
+      retryAfter: response.headers.get("retry-after"),
+      status: response.status
+    };
   }
 });

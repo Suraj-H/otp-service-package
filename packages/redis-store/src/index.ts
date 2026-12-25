@@ -49,6 +49,25 @@ end
 return value
 `;
 
+/**
+ * Counts one send and returns 0, or returns the milliseconds until the next send is possible.
+ *
+ * The list has the times of the newest sends, newest first. If the oldest place is still inside the
+ * window, the limit is reached. A counter with an expiry is not enough: it allows almost two times the
+ * limit around the moment when it expires. The time comes from Redis, so all app servers use one clock.
+ */
+const TAKE_SEND_SCRIPT = `
+local maxSends, window = tonumber(ARGV[1]), tonumber(ARGV[2])
+local time = redis.call('TIME')
+local now = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000)
+local oldest = redis.call('LINDEX', KEYS[1], maxSends - 1)
+if oldest and tonumber(oldest) + window > now then return tonumber(oldest) + window - now end
+redis.call('LPUSH', KEYS[1], string.format('%.0f', now))
+redis.call('LTRIM', KEYS[1], 0, maxSends - 1)
+redis.call('PEXPIRE', KEYS[1], window)
+return 0
+`;
+
 export function createRedisChallengeStore(
   options: CreateRedisChallengeStoreOptions
 ): ChallengeStore {
@@ -82,6 +101,19 @@ export function createRedisChallengeStore(
       }
 
       return deserializeRecord(value);
+    },
+
+    async takeSend(key, maxSends, windowMilliseconds) {
+      const wait = await options.client.eval(TAKE_SEND_SCRIPT, {
+        arguments: [String(maxSends), String(windowMilliseconds)],
+        // Challenge keys start with `${keyPrefix}:`, so no challengeId can point to this key.
+        keys: [`${keyPrefix}-sends:${key}`]
+      });
+      if (typeof wait !== "number") {
+        throw new Error("Redis client must return the send limit result as a number.");
+      }
+
+      return wait;
     }
   };
 }

@@ -25,7 +25,8 @@ The package keeps OTP lifecycle behavior in `core`. Nest only contributes the mo
 
 The routes are `POST /otp/generate` and `POST /otp/verify`. The status codes are the same as in the Express and Fastify packages, on both Nest HTTP adapters:
 
-- challenge created -> `201`
+- `CHALLENGE_CREATED` -> `201`
+- `SEND_LIMIT_EXCEEDED` -> `429` with a `Retry-After` header
 - `VERIFIED` -> `200`
 - `INVALID` -> `400`
 - `EXPIRED` -> `410`

@@ -15,6 +15,7 @@ import {
 
 import type {
   GenerateChallengeInput,
+  GenerateChallengeResult,
   OtpService,
   VerifyChallengeInput,
   VerifyChallengeResult
@@ -29,11 +30,12 @@ export interface CreateNestOtpModuleOptions {
 
 /** The part of the HTTP response that the controller uses. Express and Fastify responses both have it. */
 export interface NestOtpResponse {
+  header(name: string, value: string): unknown;
   status(statusCode: number): unknown;
 }
 
 export interface NestOtpController {
-  generateChallenge(body: unknown): Promise<ReturnType<OtpService["generateChallenge"]> extends Promise<infer T> ? T : never>;
+  generateChallenge(body: unknown, response: NestOtpResponse): Promise<GenerateChallengeResult>;
   verifyChallenge(body: unknown, response: NestOtpResponse): Promise<VerifyChallengeResult>;
 }
 
@@ -67,9 +69,18 @@ export function createOtpController(pathPrefix = "otp"): NestOtpControllerClass 
     constructor(@Inject(OTP_SERVICE_TOKEN) public readonly otpService: OtpService) {}
 
     @Post("generate")
-    async generateChallenge(@Body() body: unknown) {
+    async generateChallenge(
+      @Body() body: unknown,
+      @Res({ passthrough: true }) response: NestOtpResponse
+    ): Promise<GenerateChallengeResult> {
       const input = mapGenerateChallengeBody(body);
-      return this.otpService.generateChallenge(input);
+      const result = await this.otpService.generateChallenge(input);
+      if (result.status === "SEND_LIMIT_EXCEEDED") {
+        response.status(429);
+        response.header("retry-after", String(result.retryAfterSeconds));
+      }
+
+      return result;
     }
 
     @Post("verify")

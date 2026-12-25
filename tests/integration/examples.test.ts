@@ -40,9 +40,10 @@ describe("examples", () => {
       ]);
 
       const generated = await post(port, "generate", {
-        channel: name.includes("email") ? "email" : "sms",
-        purpose: "LOGIN",
-        recipient: "test-recipient"
+        ...(name.includes("email")
+          ? { channel: "email", recipient: "user@example.com" }
+          : { channel: "sms", recipient: "+15551234567" }),
+        purpose: "LOGIN"
       });
       expect(generated.status).toBe(201);
       const { challengeId } = generated.body as { challengeId: string };

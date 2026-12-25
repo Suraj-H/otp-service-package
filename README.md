@@ -73,7 +73,7 @@ flowchart LR
 
 Plain-English picture of what happens end to end. The HTTP layer just forwards JSON; **core** owns the rules, **Redis** (if you use it) holds the durable state, and **Twilio / Resend** actually delivers the readable code.
 
-**When someone asks for a code:** your API receives who they are (recipient), how to reach them (channel), and why (purpose). The service creates a fresh challenge id, generates a short code, and turns that code into a **hash** using your signing secret. It **writes** a small record to the store: the hash, expiry time, how many guesses are allowed, plus channel, purpose, and recipient. The **readable code is not stored**—only the hash. It then tells the provider to send the real code by SMS or email. The flow saves first, then sends, so a partial failure after send still leaves something consistent to verify against. If the provider reports a definitive “this will never work” failure, the stored challenge is removed so users are not stuck with a code that never arrived. The API answers with the challenge id and expiry—not the digits.
+**When someone asks for a code:** your API receives who they are (recipient), how to reach them (channel), and why (purpose). The service first **counts the send** for this recipient. If the recipient already got the maximum number of codes, the answer is **429** and nothing is sent. Otherwise the service creates a fresh challenge id, generates a short code, and turns that code into a **hash** using your signing secret. It **writes** a small record to the store: the hash, expiry time, how many guesses are allowed, plus channel, purpose, and recipient. The **readable code is not stored**—only the hash. It then tells the provider to send the real code by SMS or email. The flow saves first, then sends, so a partial failure after send still leaves something consistent to verify against. If the provider reports a definitive “this will never work” failure, the stored challenge is removed so users are not stuck with a code that never arrived. The API answers with the challenge id and expiry—not the digits.
 
 **When someone submits a code:** your API receives the challenge id and what they typed. The service **uses one attempt and reads** the record in one atomic step. If there is no row, or the clock says it is past expiry, you treat it as **expired** (and clear stale rows when applicable). If they are out of guesses, you refuse until the challenge expires. Otherwise you compare their input to the stored hash in a timing-safe way. A **correct** code succeeds once: you **delete** the challenge immediately, and only the request that deletes it succeeds. A **wrong** code has already used its attempt; you report the remaining count, or lock out after the last failure. Because the attempt is used **before** the comparison, parallel requests cannot pass the limit (see [docs/invariants.md](docs/invariants.md)). Independently, Redis-style storage also **expires keys** when the TTL runs out.
 
@@ -89,6 +89,7 @@ sequenceDiagram
 
   C->>API: POST generate recipient, purpose, channel
   API->>S: generateChallenge(input)
+  S->>R: count the send (stop if the limit is reached)
   S->>S: otp, otpHash = HMAC(otp)
   S->>R: SET challenge JSON + EX TTL
   S->>P: sendChallenge(plaintext otp)

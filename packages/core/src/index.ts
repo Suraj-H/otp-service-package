@@ -1,4 +1,4 @@
-import { createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 
 export type OtpChannel = "email" | "sms";
 
@@ -13,9 +13,17 @@ export interface ChallengeRecord {
   recipient: string;
 }
 
+/** At most `maxSends` codes for one recipient in any period of `windowSeconds`. */
+export interface SendLimit {
+  maxSends: number;
+  windowSeconds: number;
+}
+
+export const DEFAULT_SEND_LIMIT: SendLimit = { maxSends: 3, windowSeconds: 600 };
+
 /**
- * Challenge persistence. `delete` and `takeAttempt` must each be one atomic step in the backing
- * store. The attempt limit and single use of an OTP depend on it (see docs/invariants.md).
+ * Challenge persistence. `delete`, `takeAttempt` and `takeSend` must each be one atomic step in the
+ * backing store. The limits and single use of an OTP depend on it (see docs/invariants.md).
  * A separate read followed by a write is not atomic.
  */
 export interface ChallengeStore {
@@ -28,6 +36,12 @@ export interface ChallengeStore {
    * Must not create a missing record, go below zero, or change the expiry.
    */
   takeAttempt(challengeId: string): Promise<ChallengeRecord | null>;
+  /**
+   * Resolves to 0 and counts one send for `key`, if fewer than `maxSends` were counted in the last
+   * `windowMilliseconds`. Otherwise counts nothing, and resolves to the milliseconds until the next
+   * send is possible. `key` is a short ASCII string.
+   */
+  takeSend(key: string, maxSends: number, windowMilliseconds: number): Promise<number>;
 }
 
 export interface DeliveryRequest {
@@ -78,6 +92,8 @@ export interface OtpSigner {
 export interface OtpPolicy {
   maxVerifyAttempts: number;
   otpLength: number;
+  /** Default: `DEFAULT_SEND_LIMIT`. Use `false` only if your app limits the sends itself. */
+  sendLimit?: SendLimit | false;
   ttlSeconds: number;
 }
 
@@ -97,11 +113,9 @@ export interface GenerateChallengeInput {
   recipient: string;
 }
 
-export interface GenerateChallengeResult {
-  challengeId: string;
-  expiresAt: Date;
-  status: "CHALLENGE_CREATED";
-}
+export type GenerateChallengeResult =
+  | { challengeId: string; expiresAt: Date; status: "CHALLENGE_CREATED" }
+  | { retryAfterSeconds: number; status: "SEND_LIMIT_EXCEEDED" };
 
 export interface VerifyChallengeInput {
   challengeId: string;
@@ -124,10 +138,19 @@ export function createOtpService(options: CreateOtpServiceOptions): OtpService {
   const challengeIdGenerator = options.challengeIdGenerator ?? randomUUID;
   const otpGenerator = options.otpGenerator ?? defaultOtpGenerator;
   const policy = validatePolicy(options.policy);
+  const sendLimit = policy.sendLimit ?? DEFAULT_SEND_LIMIT;
 
   return {
     async generateChallenge(input) {
       validateGenerateChallengeInput(input);
+
+      if (sendLimit !== false) {
+        // Count the send before it happens, so parallel calls cannot share one place.
+        const wait = await options.store.takeSend(toSendKey(input.recipient), sendLimit.maxSends, sendLimit.windowSeconds * 1000);
+        if (wait !== 0) {
+          return { retryAfterSeconds: Math.ceil(wait / 1000), status: "SEND_LIMIT_EXCEEDED" };
+        }
+      }
 
       const createdAt = clock();
       const expiresAt = new Date(createdAt.getTime() + policy.ttlSeconds * 1000);
@@ -258,6 +281,15 @@ function defaultOtpGenerator(length: number): string {
   return otp;
 }
 
+/**
+ * The key that sends are counted under. Case and outer spaces do not make a new recipient.
+ * `purpose` and `channel` are not in the key: they often come from the client, and each new value
+ * would give new sends. The hash keeps the key short for any input. It does not hide the recipient.
+ */
+function toSendKey(recipient: string): string {
+  return createHash("sha256").update(recipient.trim().toLowerCase()).digest("hex");
+}
+
 function validateGenerateChallengeInput(input: GenerateChallengeInput): void {
   if (input.channel !== "sms" && input.channel !== "email") {
     throw new Error("Challenge channel must be either sms or email.");
@@ -278,6 +310,13 @@ function validatePolicy(policy: OtpPolicy): OtpPolicy {
 
   if (!Number.isInteger(policy.ttlSeconds) || policy.ttlSeconds <= 0) {
     throw new Error("OTP policy ttlSeconds must be a positive integer.");
+  }
+
+  if (policy.sendLimit) {
+    const { maxSends, windowSeconds } = policy.sendLimit;
+    if (!Number.isInteger(maxSends) || maxSends <= 0 || !Number.isInteger(windowSeconds) || windowSeconds <= 0) {
+      throw new Error("OTP policy sendLimit maxSends and windowSeconds must be positive integers.");
+    }
   }
 
   return policy;

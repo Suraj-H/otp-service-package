@@ -30,7 +30,7 @@ app.setErrorHandler(fastifyOtpErrorHandler);
 
 ### Request bodies
 
-Same contract as Express helpers: **generate** expects `channel`, `purpose`, `recipient`; **verify** expects `challengeId`, `otp`. Optional **`mapBody`** customizes parsing.
+Same contract as Express helpers: **generate** expects `channel`, `purpose`, `recipient`; **verify** expects `challengeId`, `otp`. **generate** gives **429** with a `Retry-After` header when the recipient reached the send limit. Optional **`mapBody`** customizes parsing.
 
 ## Exports
 

@@ -84,7 +84,8 @@ async function checkParallelGuesses(input: {
       takeAttempt: async (id) => {
         await input.step();
         return store.takeAttempt(id);
-      }
+      },
+      takeSend: (...input) => store.takeSend(...input)
     },
     input.maxVerifyAttempts,
     () => new Date(START)
@@ -118,7 +119,9 @@ async function checkParallelGuesses(input: {
 async function startChallenge(store: ChallengeStore, maxVerifyAttempts: number, clock: () => Date) {
   const signer = hmacOtpSigner({ secret: "invariant-secret" });
   const compared = { right: 0, total: 0 };
+  const challengeId = "challenge";
   const service = createOtpService({
+    challengeIdGenerator: () => challengeId,
     clock,
     delivery: { sendChallenge: () => Promise.resolve() },
     otpGenerator: () => OTP.right,
@@ -134,7 +137,7 @@ async function startChallenge(store: ChallengeStore, maxVerifyAttempts: number, 
     },
     store
   });
-  const { challengeId } = await service.generateChallenge({ channel: "sms", purpose: "LOGIN", recipient: "+15551234567" });
+  await service.generateChallenge({ channel: "sms", purpose: "LOGIN", recipient: "+15551234567" });
 
   return { challengeId, compared, service };
 }

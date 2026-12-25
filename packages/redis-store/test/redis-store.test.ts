@@ -69,6 +69,12 @@ describe("@otp-service/redis-store", () => {
       "Redis challenge record attemptsRemaining must be an integer."
     );
   });
+
+  it("rejects a send limit result that is not a number, instead of allowing the send", async () => {
+    const store = createRedisChallengeStore({ client: new FakeRedisClient() });
+
+    await expect(store.takeSend("key", 3, 600_000)).rejects.toThrow("must return the send limit result as a number");
+  });
 });
 
 /** Covers only serialization. tests/integration/core-redis.test.ts runs the scripts on a real Redis. */

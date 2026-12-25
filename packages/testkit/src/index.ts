@@ -7,6 +7,10 @@ import type {
 
 export class InMemoryChallengeStore implements ChallengeStore {
   private readonly records = new Map<string, ChallengeRecord>();
+  private readonly sends = new Map<string, number[]>();
+
+  /** `clock` is used only for the send limit. */
+  constructor(private readonly clock: () => Date = () => new Date()) {}
 
   create(record: ChallengeRecord): Promise<void> {
     this.records.set(record.challengeId, structuredClone(record));
@@ -38,6 +42,7 @@ export class InMemoryChallengeStore implements ChallengeStore {
 
   reset(): void {
     this.records.clear();
+    this.sends.clear();
   }
 
   // Atomic: there is no await between the read and the write.
@@ -50,6 +55,19 @@ export class InMemoryChallengeStore implements ChallengeStore {
     const before = structuredClone(record);
     record.attemptsRemaining = Math.max(0, record.attemptsRemaining - 1);
     return Promise.resolve(before);
+  }
+
+  // Atomic for the same reason. The list has the times of the newest sends, newest first.
+  takeSend(key: string, maxSends: number, windowMilliseconds: number): Promise<number> {
+    const now = this.clock().getTime();
+    const times = this.sends.get(key) ?? [];
+    const oldest = times[maxSends - 1];
+    if (oldest !== undefined && oldest + windowMilliseconds > now) {
+      return Promise.resolve(oldest + windowMilliseconds - now);
+    }
+
+    this.sends.set(key, [now, ...times].slice(0, maxSends));
+    return Promise.resolve(0);
   }
 }
 

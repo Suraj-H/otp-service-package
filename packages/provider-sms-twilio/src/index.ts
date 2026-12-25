@@ -31,6 +31,9 @@ interface TwilioSuccessResponse {
   status?: string;
 }
 
+/** The only format that Twilio documents for `To`: no spaces, no punctuation, always a country code. */
+const E164_NUMBER = /^\+[1-9]\d{1,14}$/;
+
 export function createTwilioSmsProvider(
   options: CreateTwilioSmsProviderOptions
 ): OtpDelivery {
@@ -43,6 +46,17 @@ export function createTwilioSmsProvider(
           code: "UNSUPPORTED_CHANNEL",
           deliveryOutcome: "DEFINITIVE_FAILURE",
           message: "Twilio SMS provider only supports sms delivery.",
+          provider: "twilio",
+          retryable: false
+        });
+      }
+
+      if (!E164_NUMBER.test(request.recipient)) {
+        // With a second spelling of one address, a client could pass the send limit.
+        throw new OtpDeliveryError({
+          code: "INVALID_RECIPIENT",
+          deliveryOutcome: "DEFINITIVE_FAILURE",
+          message: "Twilio SMS recipient must be an E.164 number, for example +15551234567.",
           provider: "twilio",
           retryable: false
         });

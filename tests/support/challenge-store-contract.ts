@@ -70,4 +70,68 @@ export function testChallengeStoreContract(nextStore: () => ChallengeStore): voi
       )
     );
   });
+
+  it("gives the sends of one key to exactly maxSends parallel callers", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.uuid(), fc.integer({ max: 5, min: 1 }), fc.integer({ max: 30, min: 1 }), async (key, maxSends, callers) => {
+        await nextStore().takeSend(`other-${key}`, 1, 60_000);
+
+        const waits = await Promise.all(
+          Array.from({ length: callers }, () => nextStore().takeSend(key, maxSends, 60_000))
+        );
+
+        expect(waits.filter((wait) => wait === 0)).toHaveLength(Math.min(maxSends, callers));
+        for (const wait of waits) {
+          expect(wait).toBeGreaterThanOrEqual(0);
+          expect(wait).toBeLessThanOrEqual(60_000);
+        }
+      })
+    );
+  });
+
+  it("allows at most maxSends in any window of real time, and returns the exact wait", async () => {
+    const windowMilliseconds = 60;
+
+    await fc.assert(
+      fc.asyncProperty(
+        fc.uuid(),
+        fc.integer({ max: 3, min: 1 }),
+        fc.array(fc.integer({ max: 50, min: 0 }), { maxLength: 12, minLength: 4 }),
+        async (key, maxSends, delays) => {
+          const sends: Array<{ after: number; before: number }> = [];
+          let wait = 0;
+          for (const delay of delays) {
+            await sleep(delay);
+            const before = Date.now();
+            wait = await nextStore().takeSend(key, maxSends, windowMilliseconds);
+            const after = Date.now();
+
+            // The store reads its clock between `before` and `after`, so the end of the window has bounds.
+            const first = sends.at(-maxSends);
+            if (wait === 0) {
+              if (sends.length >= maxSends && first) {
+                expect(after - first.before).toBeGreaterThanOrEqual(windowMilliseconds);
+              }
+              sends.push({ after, before });
+            } else {
+              expect(sends.length).toBeGreaterThanOrEqual(maxSends);
+              expect(wait).toBeGreaterThanOrEqual(Number(first?.before) + windowMilliseconds - after);
+              expect(wait).toBeLessThanOrEqual(Number(first?.after) + windowMilliseconds - before);
+            }
+          }
+
+          if (wait > 0) {
+            // One extra millisecond, because a timer can fire early by a part of a millisecond.
+            await sleep(wait + 1);
+            await expect(nextStore().takeSend(key, maxSends, windowMilliseconds)).resolves.toBe(0);
+          }
+        }
+      ),
+      { numRuns: 25 }
+    );
+  }, 30_000);
+}
+
+function sleep(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }

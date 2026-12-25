@@ -85,6 +85,35 @@ describe("@otp-service/provider-sms-twilio", () => {
     expect(client.requests).toHaveLength(0);
   });
 
+  it.each([
+    " +15551234567",
+    "+1 555 123 4567",
+    "+1-555-123-4567",
+    "15551234567",
+    "(555) 123-4567",
+    "whatsapp:+15551234567",
+    "+15551234567\n",
+    "+1５551234567"
+  ])("refuses the recipient %j, so each address has only one accepted spelling", async (recipient) => {
+    const client = new RecordingTwilioHttpClient({
+      json: { sid: "SM123" },
+      status: 201
+    });
+    const provider = createTwilioSmsProvider({
+      accountSid: "AC123",
+      authToken: "auth-token",
+      from: "+15550000000",
+      httpClient: client
+    });
+
+    await expect(provider.sendChallenge({ ...exampleRequest(), recipient })).rejects.toMatchObject({
+      code: "INVALID_RECIPIENT",
+      deliveryOutcome: "DEFINITIVE_FAILURE",
+      retryable: false
+    });
+    expect(client.requests).toEqual([]);
+  });
+
   it("rejects malformed Twilio success payloads instead of trusting them", async () => {
     const client = new RecordingTwilioHttpClient({
       json: { status: "queued" },
