@@ -45,16 +45,32 @@ export function createResendEmailProvider(
         });
       }
 
+      let body: string;
+
+      try {
+        body = JSON.stringify({
+          from: options.from,
+          subject: formatSubject(options, request),
+          text: formatText(options, request),
+          to: [request.recipient]
+        });
+      } catch (cause) {
+        // Nothing was sent, so this is not a transport error, and a retry gives the same result.
+        throw new OtpDeliveryError({
+          cause,
+          code: "MESSAGE_FORMAT_ERROR",
+          deliveryOutcome: "DEFINITIVE_FAILURE",
+          message: "Resend email formatter failed.",
+          provider: "resend",
+          retryable: false
+        });
+      }
+
       let response: ResendHttpResponse;
 
       try {
         response = await options.httpClient.post(buildEmailsUrl(options), {
-          body: JSON.stringify({
-            from: options.from,
-            subject: formatSubject(options, request),
-            text: formatText(options, request),
-            to: [request.recipient]
-          }),
+          body,
           headers: {
             authorization: `Bearer ${options.apiKey}`,
             "content-type": "application/json"
