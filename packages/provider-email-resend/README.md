@@ -41,6 +41,10 @@ See **`CreateResendEmailProviderOptions`** in **`dist/index.d.ts`** for full fie
 
 The recipient must be one plain address, for example `user@example.com`. `Name <user@example.com>`, lists and non-ASCII addresses give `INVALID_RECIPIENT`, and nothing is sent. Write an international domain in its ASCII form (`xn--…`).
 
+## Message text
+
+The default subject is `Your OTP`, and the default text is `Your OTP is 123456. It expires at …`. To change them, pass a `subjectFormatter` and a `textFormatter`. Do not put `purpose` or `recipient` in them if they come from the client: select the text from a fixed list on your server. See the [security guide](https://github.com/Suraj-H/otp-service-package/blob/main/docs/guides/security.md#message-text).
+
 ## Failures
 
 - A 4xx answer or no connection gives a `DEFINITIVE_FAILURE`: nothing was sent.

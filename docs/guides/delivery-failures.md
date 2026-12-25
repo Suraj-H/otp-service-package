@@ -13,6 +13,7 @@ A failed request to Twilio or Resend does not always mean that no message was se
 
 | What the provider does | Sent? | `generateChallenge` | Challenge | HTTP routes |
 | --- | --- | --- | --- | --- |
+| Gets no request: the adapter refuses the recipient format or the channel | No | throws | removed | 422 |
 | Refuses with a 4xx (not 408 or 409), also 429 | No | throws | removed | 500 from your error handler |
 | Cannot be reached: DNS error, connection refused, connect timeout | No | throws | removed | 500 from your error handler |
 | Answers 5xx, 408, 409 or 3xx | Unknown | `CHALLENGE_CREATED` | kept | 201 |

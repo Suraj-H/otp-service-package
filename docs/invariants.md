@@ -27,13 +27,15 @@ Version 0.1 read the record, compared, and then wrote the result. Two parallel c
 | 9 | One recipient gets at most `maxSends` codes in any period of `windowSeconds`. | **Proved**, tested with Redis |
 | 10 | `purpose`, `channel`, letter case and outer spaces do not give new sends. | Tested |
 | 11 | The Twilio and Resend providers accept only one spelling of an address, apart from letter case. | Tested |
-| 12 | If a code was sent, `generateChallenge` returns its `challengeId` and the code can be verified, for every answer or failure of the provider. | Tested with real HTTP and Redis |
-| 13 | If a message was certainly not sent, `generateChallenge` throws and no challenge stays in the store. | Tested with real HTTP and Redis |
-| 14 | One `generateChallenge` call makes at most one request to the provider. | Tested |
+| 12 | The default SMS and email texts are the same for every `purpose` and `recipient`. | Tested |
+| 13 | A recipient or channel that the provider refuses gives `422` in every framework, and nothing is sent. It counts as a send, so after the limit it gives `429`. | Tested |
+| 14 | If a code was sent, `generateChallenge` returns its `challengeId` and the code can be verified, for every answer or failure of the provider. | Tested with real HTTP and Redis |
+| 15 | If a message was certainly not sent, `generateChallenge` throws and no challenge stays in the store. | Tested with real HTTP and Redis |
+| 16 | One `generateChallenge` call makes at most one request to the provider. | Tested |
 
 - **Proved**: [verify-challenge.smt2](proofs/verify-challenge.smt2) and [send-limit.smt2](proofs/send-limit.smt2) are induction proofs for any number of callers and any limit. Z3 checks them. They are proofs about a model of the algorithm, not about the TypeScript code.
 - **Checked**: [verify-challenge.test.ts](../tests/invariants/verify-challenge.test.ts) runs the real code in every order of up to 4 parallel calls, for limits 1 to 3. This is complete inside those bounds only.
-- **Tested**: property tests with random input. They can find a counterexample, but they do not prove the rule. See [send-limit.test.ts](../tests/invariants/send-limit.test.ts), [delivery-outcome.test.ts](../tests/invariants/delivery-outcome.test.ts) and [delivery-failures.test.ts](../tests/integration/delivery-failures.test.ts). [core-redis.test.ts](../tests/integration/core-redis.test.ts) needs a real Redis.
+- **Tested**: property tests with random input. They can find a counterexample, but they do not prove the rule. See [send-limit.test.ts](../tests/invariants/send-limit.test.ts), [delivery-outcome.test.ts](../tests/invariants/delivery-outcome.test.ts), [delivery-failures.test.ts](../tests/integration/delivery-failures.test.ts), [message-text.test.ts](../tests/invariants/message-text.test.ts) and [http-contract.test.ts](../tests/integration/http-contract.test.ts). [core-redis.test.ts](../tests/integration/core-redis.test.ts) needs a real Redis.
 
 ## The rules depend on these assumptions
 
@@ -41,7 +43,9 @@ Version 0.1 read the record, compared, and then wrote the result. Two parallel c
 - `challengeId` is unique. The default is `randomUUID()`.
 - Redis does not lose a confirmed write. A failover can lose one, because Redis replication is asynchronous. Then a used attempt, a used challenge or a counted send can come back.
 - The Redis clock does not go back. If it does, a recipient can wait longer.
-- For rule 12: the provider sends nothing when it answers 4xx, except 408 and 409, or when there is no connection. The HTTP client makes one request and does not retry. The app server does not stop during the send. See [delivery-failures.md](guides/delivery-failures.md) for the sources.
+- All OTP purposes use one store and one key prefix. The send limit is counted for each key prefix.
+- A custom message formatter does not use text from the client.
+- For rule 14: the provider sends nothing when it answers 4xx, except 408 and 409, or when there is no connection. The HTTP client makes one request and does not retry. The app server does not stop during the send. See [delivery-failures.md](guides/delivery-failures.md) for the sources.
 - A custom `OtpDelivery` uses `DEFINITIVE_FAILURE` only if nothing was sent.
 - A custom `OtpDelivery` sends only to one spelling of each address.
 - All instances use this version. During a rolling deploy, a 0.1 instance can still break rules 1 to 3, and it does not count sends.

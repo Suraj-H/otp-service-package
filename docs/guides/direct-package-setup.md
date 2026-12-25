@@ -50,7 +50,7 @@ const otpService = createOtpService({
   }),
   store: createRedisChallengeStore({
     client: redisClient,
-    keyPrefix: "otp:login"
+    keyPrefix: "otp:myapp"
   })
 });
 ```

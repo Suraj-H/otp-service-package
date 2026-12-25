@@ -42,6 +42,10 @@ See **`CreateTwilioSmsProviderOptions`** in **`dist/index.d.ts`** for details.
 
 The recipient must be an E.164 number, for example `+15551234567`: a `+`, the country code and the number, without spaces or punctuation. Other formats give `INVALID_RECIPIENT`, and nothing is sent. Convert user input before you call `generateChallenge`.
 
+## Message text
+
+The default text is `Your OTP is 123456. It expires at …`. To change it, pass a `messageFormatter`. Do not put `purpose` or `recipient` in the text if they come from the client: select the text from a fixed list on your server. See the [security guide](https://github.com/Suraj-H/otp-service-package/blob/main/docs/guides/security.md#message-text).
+
 ## Failures
 
 - A 4xx answer or no connection gives a `DEFINITIVE_FAILURE`: nothing was sent.

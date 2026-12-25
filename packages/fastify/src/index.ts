@@ -22,7 +22,9 @@ export function createGenerateChallengeHandler(
 ): RouteHandlerMethod {
   return async (request, reply) => {
     const input = (options.mapBody ?? mapGenerateChallengeBody)(request.body);
-    const result = await options.otpService.generateChallenge(input);
+    const result = await options.otpService.generateChallenge(input).catch((error: unknown) => {
+      throw toValidationError(error);
+    });
     if (result.status === "SEND_LIMIT_EXCEEDED") {
       return reply.status(429).header("retry-after", String(result.retryAfterSeconds)).send(result);
     }
@@ -64,6 +66,22 @@ export class FastifyOtpValidationError extends Error {
     super(message);
     this.name = "FastifyOtpValidationError";
   }
+}
+
+/**
+ * A delivery adapter uses these codes when it refuses a value from the request, before it sends anything.
+ * So this is a client error, not a server error. The check is on the code, because an app can have two
+ * copies of core, and then `instanceof` fails.
+ */
+const REFUSED_INPUT_MESSAGES = new Map<unknown, string>([
+  ["INVALID_RECIPIENT", "Generate challenge recipient format is not valid for the channel."],
+  ["UNSUPPORTED_CHANNEL", "Generate challenge channel is not supported."]
+]);
+
+function toValidationError(error: unknown): unknown {
+  const isDeliveryError = error instanceof Error && error.name === "OtpDeliveryError" && "code" in error;
+  const message = isDeliveryError ? REFUSED_INPUT_MESSAGES.get(error.code) : undefined;
+  return message === undefined ? error : new FastifyOtpValidationError(message);
 }
 
 function mapGenerateChallengeBody(body: unknown): GenerateChallengeInput {

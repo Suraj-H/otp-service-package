@@ -1,5 +1,12 @@
 # @otp-service/testkit
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [f91f2a8]
+  - @otp-service/core@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes

@@ -63,7 +63,7 @@ One recipient gets at most 3 codes in any 10 minutes. The limit is for all purpo
 
 Set `policy.sendLimit` to change it. Use `false` only if your app limits sends itself: without a limit, an attacker gets new guesses with each new code.
 
-The limit ignores letter case and outer spaces. If you write your own `OtpDelivery`, accept only one spelling of each address, for example only E.164 phone numbers.
+The limit ignores letter case and outer spaces. If you write your own `OtpDelivery`, accept only one spelling of each address, for example only E.164 phone numbers. For other formats, throw an `OtpDeliveryError` with the code `INVALID_RECIPIENT`, and the HTTP packages answer `422`.
 
 ### Custom `ChallengeStore`
 

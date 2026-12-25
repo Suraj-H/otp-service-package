@@ -31,7 +31,7 @@ app.post("/otp/verify", createVerifyChallengeHandler({ otpService }));
 
 - **POST generate** — `{ "channel": "email" | "sms", "purpose": string, "recipient": string }` → **201** with challenge metadata, or **429** with a `Retry-After` header when the recipient reached the send limit.
 - **POST verify** — `{ "challengeId": string, "otp": string }` → **200** / **400** / **410** / **429** depending on outcome.
-- A missing or invalid field gives **422**. Broken JSON never reaches the handlers: `express.json()` rejects it with **400**.
+- A missing or invalid field, and a recipient or channel that the provider refuses, give **422**. Broken JSON never reaches the handlers: `express.json()` rejects it with **400**.
 
 Optional **`mapBody`** in handler options adapts your API shape to these inputs.
 

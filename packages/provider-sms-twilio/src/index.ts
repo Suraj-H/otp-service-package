@@ -23,6 +23,7 @@ export interface CreateTwilioSmsProviderOptions {
   apiBaseUrl?: string;
   from: string;
   httpClient: TwilioHttpClient;
+  /** Do not put `purpose` or `recipient` in the text, unless your server sets or checks the value. */
   messageFormatter?: (request: DeliveryRequest) => string;
   authToken: string;
 }
@@ -164,6 +165,9 @@ function buildMessagesUrl(options: CreateTwilioSmsProviderOptions): string {
   return `${baseUrl}/2010-04-01/Accounts/${options.accountSid}/Messages.json`;
 }
 
+/**
+ * The default texts use only values that the server makes. `purpose` and `recipient` can come from the client.
+ */
 function formatMessage(
   options: CreateTwilioSmsProviderOptions,
   request: DeliveryRequest
@@ -171,7 +175,7 @@ function formatMessage(
   const formatter =
     options.messageFormatter ??
     ((deliveryRequest: DeliveryRequest) =>
-      `Your ${deliveryRequest.purpose} OTP is ${deliveryRequest.otp}. It expires at ${deliveryRequest.expiresAt.toISOString()}.`);
+      `Your OTP is ${deliveryRequest.otp}. It expires at ${deliveryRequest.expiresAt.toISOString()}.`);
 
   return formatter(request);
 }

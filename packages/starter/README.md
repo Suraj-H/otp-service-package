@@ -36,7 +36,7 @@ import {
 } from "@otp-service/express";
 
 const otpService = createTwilioSmsOtpService({
-  redis: { client: redisClient, keyPrefix: "otp:login" },
+  redis: { client: redisClient, keyPrefix: "otp:myapp" },
   signerSecret: process.env.OTP_SECRET!,
   twilio: {
     accountSid: process.env.TWILIO_ACCOUNT_SID!,

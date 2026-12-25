@@ -38,7 +38,7 @@ describe("core + resend provider integration", () => {
     });
 
     expect(result.status).toBe("CHALLENGE_CREATED");
-    expect(httpClient.requests[0]?.body).toContain("\"text\":\"Your VERIFY_EMAIL OTP is 123456.");
+    expect(httpClient.requests[0]?.body).toContain("\"text\":\"Your OTP is 123456.");
     expect(store.mustGet("challenge-resend").otpHash).not.toBe("123456");
   });
 });
