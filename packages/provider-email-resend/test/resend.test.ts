@@ -23,8 +23,8 @@ describe("@otp-service/provider-email-resend", () => {
       {
         body: JSON.stringify({
           from: "otp@example.com",
-          subject: "VERIFY_EMAIL OTP",
-          text: "Your VERIFY_EMAIL OTP is 123456. It expires at 2026-04-04T10:10:00.000Z.",
+          subject: "Your OTP",
+          text: "Your OTP is 123456. It expires at 2026-04-04T10:10:00.000Z.",
           to: ["alice@example.com"]
         }),
         headers: {

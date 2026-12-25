@@ -31,7 +31,7 @@ The routes are `POST /otp/generate` and `POST /otp/verify`. The status codes are
 - `INVALID` -> `400`
 - `EXPIRED` -> `410`
 - `ATTEMPTS_EXCEEDED` -> `429`
-- validation errors -> `422` (`UnprocessableEntityException` with a `VALIDATION_ERROR` payload)
+- validation errors, and a recipient or channel that the provider refuses -> `422` (`UnprocessableEntityException` with a `VALIDATION_ERROR` payload)
 
 ## Reference
 
