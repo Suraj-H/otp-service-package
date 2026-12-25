@@ -125,8 +125,9 @@ class MemoryRedisClient {
     return Promise.resolve(deleted ? 1 : 0);
   }
 
-  get(key: string): Promise<string | null> {
-    return Promise.resolve(this.records.get(key) ?? null);
+  // These tests never use a second attempt, so the fake does not count attempts.
+  eval(_script: string, options: { keys: string[] }): Promise<unknown> {
+    return Promise.resolve(this.records.get(options.keys[0] ?? "") ?? null);
   }
 
   set(

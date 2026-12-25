@@ -8,6 +8,7 @@ The current implementation is designed so that:
 
 - OTP values are not persisted in plaintext
 - OTP comparison uses a constant-time path through the signer
+- parallel verify requests cannot pass the attempt limit or use one OTP twice (see [invariants.md](../invariants.md) for the proof and its assumptions)
 - Redis stores challenge metadata plus the OTP hash, not the OTP itself
 - framework packages do not add OTP logic outside the core lifecycle
 - provider adapters validate provider responses instead of trusting them blindly
@@ -44,7 +45,7 @@ Provider adapters may legitimately contain the OTP in the outbound delivery requ
 
 ## Redis
 
-Redis is the short-lived source of truth for challenge state in v1.
+Redis is the short-lived source of truth for challenge state in v1. Redis 6.0 or later is required, and the `EVAL` command must be allowed.
 
 Recommended practice:
 

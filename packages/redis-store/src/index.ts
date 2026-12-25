@@ -1,8 +1,9 @@
 import type { ChallengeRecord, ChallengeStore, OtpChannel } from "@otp-service/core";
 
+/** The commands this store needs. A node-redis client fits as is. Wrap other clients. */
 export interface RedisStoreClient {
   del(key: string): Promise<number>;
-  get(key: string): Promise<string | null>;
+  eval(script: string, options: { arguments: string[]; keys: string[] }): Promise<unknown>;
   set(key: string, value: string, options: { expiration: { type: "EX"; value: number } }): Promise<unknown>;
 }
 
@@ -23,6 +24,25 @@ interface SerializedChallengeRecord {
   recipient: string;
 }
 
+/**
+ * Takes one attempt and returns the value from before the change. Redis runs a script as one atomic step.
+ *
+ * Only the leading counter is rewritten. Decoding the JSON here would be unsafe: cjson rejects some
+ * strings that JSON.parse accepts, so a crafted recipient could avoid the counter.
+ * An unexpected value is an error, never a free attempt. KEEPTTL needs Redis 6.0 or later.
+ */
+const TAKE_ATTEMPT_SCRIPT = `
+local value = redis.call('GET', KEYS[1])
+if not value then return false end
+local attempts, rest = string.match(value, '^{"attemptsRemaining":(%d+)(,.*)$')
+if not attempts then return redis.error_reply('ERR OTP challenge record has an unexpected format') end
+if tonumber(attempts) > 0 then
+  local nextValue = '{"attemptsRemaining":' .. string.format('%d', tonumber(attempts) - 1) .. rest
+  redis.call('SET', KEYS[1], nextValue, 'KEEPTTL')
+end
+return value
+`;
+
 export function createRedisChallengeStore(
   options: CreateRedisChallengeStoreOptions
 ): ChallengeStore {
@@ -40,31 +60,23 @@ export function createRedisChallengeStore(
     },
 
     async delete(challengeId) {
-      await options.client.del(toRedisKey(keyPrefix, challengeId));
+      return (await options.client.del(toRedisKey(keyPrefix, challengeId))) === 1;
     },
 
-    async get(challengeId) {
-      const value = await options.client.get(toRedisKey(keyPrefix, challengeId));
+    async takeAttempt(challengeId) {
+      const value = await options.client.eval(TAKE_ATTEMPT_SCRIPT, {
+        arguments: [],
+        keys: [toRedisKey(keyPrefix, challengeId)]
+      });
       if (value === null) {
         return null;
       }
 
-      return deserializeRecord(value);
-    },
-
-    async update(record) {
-      const ttlSeconds = ttlSecondsFrom(record.expiresAt, clock);
-      if (ttlSeconds <= 0) {
-        await options.client.del(toRedisKey(keyPrefix, record.challengeId));
-        return;
+      if (typeof value !== "string") {
+        throw new Error("Redis client must return the challenge record as a string.");
       }
 
-      await options.client.set(toRedisKey(keyPrefix, record.challengeId), serializeRecord(record), {
-        expiration: {
-          type: "EX",
-          value: ttlSeconds
-        }
-      });
+      return deserializeRecord(value);
     }
   };
 }
@@ -125,6 +137,7 @@ function assertSerializedChallengeRecord(value: unknown): asserts value is Seria
   }
 }
 
+// attemptsRemaining must stay the first field: TAKE_ATTEMPT_SCRIPT matches it at the start of the value.
 function serializeRecord(record: ChallengeRecord): string {
   return JSON.stringify({
     attemptsRemaining: record.attemptsRemaining,

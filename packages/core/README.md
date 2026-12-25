@@ -48,6 +48,20 @@ await otpService.generateChallenge({
 });
 ```
 
+### Custom `ChallengeStore`
+
+A store has three methods. `takeAttempt` and `delete` must each be **one atomic operation** in your database. If they are not, parallel requests can pass the attempt limit.
+
+| Method | Must do |
+| ------ | ------- |
+| `create(record)` | Save the record until `expiresAt` |
+| `takeAttempt(challengeId)` | Lower `attemptsRemaining` by one (not below 0), and return the record **from before** the change. Return `null` if there is no record |
+| `delete(challengeId)` | Return `true` only for the call that removed the record |
+
+SQL example for `takeAttempt` (PostgreSQL): lock the row with `SELECT … FOR UPDATE`, then update it in the same transaction.
+
+**Upgrade from 0.1:** replace `get` and `update` with `takeAttempt`, and return a boolean from `delete`.
+
 ## Main exports
 
 
