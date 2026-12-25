@@ -1,0 +1,17 @@
+{
+  "extends": "../../tooling/tsconfig.build.json",
+  "references": [
+    {
+      "path": "../core/tsconfig.build.json"
+    },
+    {
+      "path": "../provider-email-resend/tsconfig.build.json"
+    },
+    {
+      "path": "../provider-sms-twilio/tsconfig.build.json"
+    },
+    {
+      "path": "../redis-store/tsconfig.build.json"
+    }
+  ]
+}

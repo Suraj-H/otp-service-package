@@ -5,96 +5,87 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}
+  # Never stop a run on main: it can be in the middle of a release.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# corepack is part of Node, and installs the pnpm version from package.json. There is no pnpm cache,
+# because a download takes the same time.
 jobs:
-  audit:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm audit --audit-level=high
-
+  # Together these two jobs run `pnpm check`. On one machine, the checks wait for each other's CPU.
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-
-  typecheck:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
+      - run: corepack enable && pnpm install --frozen-lockfile
+      - run: pnpm run "/^(lint|typecheck)$/"
 
   test:
     runs-on: ubuntu-latest
-    services:
-      redis:
-        # The oldest version that redis-store supports.
-        image: redis:6.0
-        ports: ["6379:6379"]
-        options: --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 2s --health-retries 15
+    timeout-minutes: 5
     env:
       REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm test:coverage
-      - uses: actions/upload-artifact@v7
-        with:
-          name: coverage-report
-          path: |
-            coverage/lcov.info
-            coverage/coverage-summary.json
-          if-no-files-found: warn
+      # Redis 6.0 is the oldest version that redis-store supports. It downloads during the install.
+      # `wait` stops the job if Redis did not start.
+      - run: |
+          docker run --detach --publish 6379:6379 redis:6.0-alpine &
+          corepack enable
+          pnpm install --frozen-lockfile
+          wait $!
+      - run: pnpm run "/^(test:coverage|verify:publishability)$/"
 
-  build:
+  # Needs only the lockfile, so there is no install. A pull request fails only for a high or critical
+  # vulnerability that it adds. main shows all of them. Dependabot alerts report new advisories.
+  audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v6
         with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+          fetch-depth: 2 # For a pull request, HEAD^1 is the base.
+      - run: corepack enable
+      - if: github.event_name == 'pull_request'
+        run: node scripts/audit-changes.mjs HEAD^1
+      - if: github.event_name == 'push'
+        run: pnpm audit --audit-level=high
 
-  publishability:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [audit, lint, typecheck, test, build]
+  # Opens the version pull request, or publishes to npm after that pull request is merged.
+  # It is in this file so that it waits for the checks. See docs/publishing.md.
+  release:
+    if: github.event_name == 'push'
+    needs: [lint, test]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write # npm trusted publishing: npm trusts this workflow file, so there is no token.
+      pull-requests: write
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm verify:publishability
+          node-version: 24 # Trusted publishing needs npm 11.5.1 or later. Node 22 has npm 10.
+      - run: corepack enable && pnpm install --frozen-lockfile
+      - uses: changesets/action@v1
+        with:
+          version: pnpm run ci:version
+          publish: pnpm run ci:publish
+          title: "chore: version packages"
+          commit: "chore: version packages"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

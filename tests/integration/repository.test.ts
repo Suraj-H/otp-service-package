@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -10,6 +11,7 @@ const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 
 interface Manifest {
   bugs: { url: string };
+  dependencies?: Record<string, string>;
   homepage: string;
   name: string;
   repository: { url: string };
@@ -46,10 +48,15 @@ describe("repository rules", () => {
     }
   });
 
+  it.each(manifests)("$name has no third-party runtime dependency", ({ dependencies = {} }) => {
+    // So an advisory about someone else's package can never reach the users through ours.
+    expect(Object.keys(dependencies).filter((name) => !name.startsWith("@otp-service/"))).toEqual([]);
+  });
+
   it("has no broken relative links in its Markdown files", () => {
-    const files = readdirSync(root, { recursive: true, encoding: "utf8" }).filter(
-      (file) => file.endsWith(".md") && !/(^|[\\/])(node_modules|dist|coverage)[\\/]/.test(file)
-    );
+    const files = execFileSync("git", ["ls-files", "*.md"], { cwd: root, encoding: "utf8" })
+      .split("\n")
+      .filter((file) => file !== "" && existsSync(path.join(root, file)));
     const broken = files.flatMap((file) =>
       [...read(file).matchAll(/\]\((?!https?:|mailto:|#)([^)#\s]+)/g)]
         .map(([, target = ""]) => target)

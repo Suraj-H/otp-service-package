@@ -26,4 +26,4 @@ The repository is a pnpm workspace. Some tooling treats the root `package.json` 
 ## Consequences
 
 - CI and `verify:publishability` validate tarball shape per package, not the root.
-- Release automation on GitHub uses **`changesets/action`** (see `.github/workflows/release.yml`): **`ci:version`** then **`ci:publish`** (`pnpm build` + `changeset publish`), not `npm publish` on the root manifest.
+- Release automation on GitHub uses **`changesets/action`** (see the `release` job in `.github/workflows/ci.yml`): **`ci:version`** then **`ci:publish`** (`pnpm build` + `changeset publish`), not `npm publish` on the root manifest.

@@ -34,7 +34,7 @@ export default tseslint.config(
         ...globals.node
       },
       parserOptions: {
-        project: ["./tsconfig.eslint.json"],
+        project: ["./tsconfig.json"],
         tsconfigRootDir: import.meta.dirname
       }
     },
@@ -44,7 +44,7 @@ export default tseslint.config(
     }
   },
   {
-    files: ["**/tsup.config.ts", "**/vitest.config.ts"],
+    files: ["**/vitest.config.ts"],
     rules: {
       "@typescript-eslint/no-unsafe-call": "off"
     }

@@ -6,15 +6,16 @@ Persistent context for AI assistants (Level 1). For task-scoped detail, load **o
 
 - **Runtime:** Node.js **≥ 22** (see [docs/decisions/ADR-001-node-runtime-support.md](docs/decisions/ADR-001-node-runtime-support.md))
 - **Workspace:** `pnpm` workspaces, **ESM** only (`"type": "module"`)
-- **Build:** `tsup` (`tooling/tsup.base.ts`, `target: node22`)
+- **Build:** `tsc -b` (`tooling/tsconfig.build.json`). Each package is one `src/index.ts`, so it needs no bundler
 - **Test:** `vitest` (root `vitest.config.ts`; package-local configs under `packages/*/vitest.config.ts`)
 - **Lint / types:** ESLint flat config (`eslint.config.mjs`), `typescript-eslint` (type-checked), root `tsc --noEmit`
-- **Release:** Changesets; GitHub Actions **CI** + **Release** (`.github/workflows/`)
+- **Release:** Changesets; GitHub Actions, one workflow (`.github/workflows/ci.yml`)
 
 ## Commands (from repo root)
 
 ```bash
 pnpm install
+REDIS_URL=redis://localhost:6379 pnpm check     # everything that CI checks, in parallel
 pnpm lint
 pnpm typecheck
 pnpm test                                       # skips the real-Redis tests
@@ -53,4 +54,4 @@ Scoped: `pnpm --filter @otp-service/<package> test`
 ## Human workflow
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) — branching, Changesets, CI, Dependabot
-- [docs/publishing.md](docs/publishing.md) — npm + `NPM_TOKEN` + sync-repo-url
+- [docs/publishing.md](docs/publishing.md) — npm trusted publishing + sync-repo-url

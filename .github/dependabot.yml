@@ -4,15 +4,20 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 10
     groups:
-      production-dependencies:
-        dependency-type: production
-      development-dependencies:
-        dependency-type: development
+      # A big version jump gets its own pull request, so that it cannot block the small updates.
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # The types must match the oldest Node version that the packages support.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+    groups:
+      # The actions are on lines next to each other, so separate pull requests can conflict.
+      actions:
+        patterns: ["*"]

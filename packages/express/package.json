@@ -32,7 +32,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsup --config tsup.config.ts",
+    "build": "tsc -b --force tsconfig.build.json",
     "clean": "rm -rf dist",
     "lint": "eslint src test",
     "test": "vitest run --config vitest.config.ts",

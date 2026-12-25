@@ -6,12 +6,12 @@
     "noEmit": true
   },
   "include": [
-    "eslint.config.mjs",
     "examples/**/*.ts",
     "packages/*/src/**/*.ts",
+    "packages/*/test/**/*.ts",
+    "packages/*/vitest.config.ts",
     "tests/**/*.ts",
-    "vitest.config.ts",
-    "tooling/**/*.ts"
+    "vitest.config.ts"
   ],
   "exclude": [
     "node_modules",

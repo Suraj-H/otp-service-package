@@ -224,8 +224,8 @@ pnpm verify:publishability
 ```text
 PHASE: 5 Adoption + publishability
 GOAL: Happy path via starter; tarball consumer checks; documented release.
-LOAD: docs/publishing.md, docs/decisions/ADR-003-monorepo-publish-model.md, scripts/verify-package-runtime.mjs
-CONSTRAINTS: Root private; packages public; MIT + repository metadata; NPM_TOKEN for automated publish.
+LOAD: docs/publishing.md, docs/decisions/ADR-003-monorepo-publish-model.md, scripts/verify-package-metadata.mjs
+CONSTRAINTS: Root private; packages public; MIT + repository metadata; npm trusted publishing for automated publish.
 VERIFY: starter tests, starter integration, verify:publishability, CI green.
 OUT OF SCOPE: Changing core OTP semantics unless required for publish fix.
 ```

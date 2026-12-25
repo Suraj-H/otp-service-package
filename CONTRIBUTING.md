@@ -12,19 +12,29 @@
 
 ```bash
 pnpm install
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
+REDIS_URL=redis://localhost:6379 pnpm check
 ```
 
-`pnpm test` skips the tests that need a real Redis. To run them too, start Redis 6.0 or later and set `REDIS_URL=redis://localhost:6379`. CI always runs them.
+`pnpm check` runs the same checks as CI, in parallel: `lint`, `typecheck`, `test:coverage` and `verify:publishability` (build, pack, and install in a test project). You can also run each one alone.
 
-Optional: `pnpm test:coverage` (same as CI `test` job; HTML + `lcov.info` under `coverage/`).
+The tests need Redis 6.0 or later. Without `REDIS_URL`, the tests that need a real Redis are skipped. CI always runs them.
 
 `pnpm install` runs **`prepare`** → **Husky** installs Git hooks. Commits run **lint-staged** (`eslint --fix` on staged `.ts` / `.mjs`). To skip hooks once: `git commit --no-verify`. In environments without `.git` (some Docker builds), use `HUSKY=0 pnpm install`.
 
-CI runs **parallel** jobs: `audit`, `lint`, `typecheck`, `test` (with **coverage** + **artifact** `coverage-report`: `lcov.info` + `coverage-summary.json`), `build`, and on **`main`** only `publishability`. To plug **Codecov** or similar, add a step that uploads `coverage/lcov.info` and a repository secret. **Dependabot** (weekly npm + GitHub Actions) lives in [`.github/dependabot.yml`](.github/dependabot.yml).
+## CI
+
+One workflow, [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
+
+| Job | Runs on | Fails when |
+| --- | --- | --- |
+| `lint`, `test` | every pull request, `main` | a part of `pnpm check` fails |
+| `audit` | every pull request | the pull request adds a dependency with a known high or critical vulnerability |
+| `audit` | `main` | any dependency has one |
+| `release` | `main`, after `lint` and `test` pass | the version pull request or the publish fails |
+
+A new advisory about code that is already on `main` does not block pull requests. **Dependabot alerts** report it by email, also when nobody pushes. Keep them on: **Settings → Advanced Security → Dependabot alerts** and **Dependabot security updates**.
+
+**Dependabot** ([`.github/dependabot.yml`](.github/dependabot.yml)) opens one pull request per week for all small updates, and one for each big version jump.
 
 ## Commits
 
