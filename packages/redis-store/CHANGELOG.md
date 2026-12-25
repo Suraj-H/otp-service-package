@@ -1,5 +1,13 @@
 # @otp-service/redis-store
 
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies [a5aa76d]
+- Updated dependencies [df8ef57]
+  - @otp-service/core@0.3.0
+
 ## 0.2.1
 
 ### Patch Changes
