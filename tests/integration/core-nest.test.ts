@@ -17,22 +17,20 @@ describe("core + nest integration", () => {
 
     const controller = moduleRef.get(ControllerClass);
 
-    const generateResult = await controller.generateChallenge({
-      channel: "sms",
-      purpose: "LOGIN",
-      recipient: "+15551234567"
-    });
+    const response = { header: () => undefined, status: () => undefined };
+    const generateResult = await controller.generateChallenge(
+      { channel: "sms", purpose: "LOGIN", recipient: "+15551234567" },
+      response
+    );
 
     expect(generateResult.status).toBe("CHALLENGE_CREATED");
-    expect(delivery.lastRequest().otp).toBe("123456");
+    const { challengeId, otp } = delivery.lastRequest();
+    expect(otp).toBe("123456");
 
     await expect(
-      controller.verifyChallenge({
-        challengeId: generateResult.challengeId,
-        otp: "123456"
-      })
+      controller.verifyChallenge({ challengeId, otp }, response)
     ).resolves.toEqual({
-      challengeId: generateResult.challengeId,
+      challengeId,
       status: "VERIFIED"
     });
   });

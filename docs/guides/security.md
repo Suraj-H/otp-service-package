@@ -8,6 +8,8 @@ The current implementation is designed so that:
 
 - OTP values are not persisted in plaintext
 - OTP comparison uses a constant-time path through the signer
+- parallel verify requests cannot pass the attempt limit or use one OTP twice (see [invariants.md](../invariants.md) for the proof and its assumptions)
+- one recipient gets at most 3 codes in 10 minutes by default, also with parallel requests and with a different `purpose` in each request
 - Redis stores challenge metadata plus the OTP hash, not the OTP itself
 - framework packages do not add OTP logic outside the core lifecycle
 - provider adapters validate provider responses instead of trusting them blindly
@@ -18,7 +20,7 @@ You still need to:
 
 - inject the signer secret from your own secret-management path
 - authenticate and authorize your OTP endpoints
-- decide your route-level rate limiting and abuse controls
+- limit requests per client, for example per IP address: the send limit is per recipient, so it does not stop one client that requests codes for many recipients
 - avoid logging raw request bodies that may contain submitted OTPs
 - choose safe observability patterns around provider failures
 
@@ -44,7 +46,7 @@ Provider adapters may legitimately contain the OTP in the outbound delivery requ
 
 ## Redis
 
-Redis is the short-lived source of truth for challenge state in v1.
+Redis is the short-lived source of truth for challenge state in v1. Redis 6.0 or later is required, and the `EVAL` command must be allowed. If you limit keys with a Redis ACL, allow `<keyPrefix>:*` and `<keyPrefix>-sends:*`.
 
 Recommended practice:
 
@@ -59,5 +61,10 @@ Current starter defaults:
 - `otpLength: 6`
 - `ttlSeconds: 600`
 - `maxVerifyAttempts: 3`
+- `sendLimit: { maxSends: 3, windowSeconds: 600 }`
+
+With these defaults, an attacker has about 1,300 guesses per day against one recipient. The chance to guess a 6-digit code is about 0.13% per day. Without the send limit, the number of guesses has no limit.
+
+The send limit has a cost: anyone who can call your generate route can use the 3 sends of a recipient, and then the real user must wait. A limit per client makes this harder.
 
 Those defaults are intentionally conservative enough for common login and verification flows, but they are not a substitute for product-specific threat modeling.

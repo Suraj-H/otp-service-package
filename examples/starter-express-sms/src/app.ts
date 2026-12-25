@@ -83,18 +83,29 @@ class MemoryRedisClient implements RedisStoreClient {
     return Promise.resolve(deleted ? 1 : 0);
   }
 
-  get(key: string): Promise<string | null> {
-    return Promise.resolve(this.records.get(key) ?? null);
-  }
+  // Does in memory what the scripts of @otp-service/redis-store do in Redis, without the expiry
+  // and without the send limit. With a real Redis client, both work.
+  eval(_script: string, options: { arguments: string[]; keys: string[] }): Promise<unknown> {
+    const key = options.keys[0] ?? "";
+    if (key.startsWith("starter-example-sends:")) {
+      return Promise.resolve(0);
+    }
 
-  set(
-    key: string,
-    value: string,
-    options: { expiration: { type: "EX"; value: number } }
-  ): Promise<unknown> {
-    void options;
-    this.records.set(key, value);
-    return Promise.resolve("OK");
+    const [newValue] = options.arguments;
+    if (newValue !== undefined) {
+      this.records.set(key, newValue);
+      return Promise.resolve("OK");
+    }
+
+    const value = this.records.get(key);
+    if (value === undefined) {
+      return Promise.resolve(null);
+    }
+
+    const record = JSON.parse(value) as { attemptsRemaining: number };
+    record.attemptsRemaining = Math.max(0, record.attemptsRemaining - 1);
+    this.records.set(key, JSON.stringify(record));
+    return Promise.resolve(value);
   }
 }
 

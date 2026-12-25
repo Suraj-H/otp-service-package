@@ -8,9 +8,9 @@
   "dependencies": {
     "@otp-service/express": "workspace:*",
     "@otp-service/starter": "workspace:*",
-    "express": "^5.1.0"
+    "express": "^5.3.0"
   },
   "devDependencies": {
-    "tsx": "^4.20.6"
+    "tsx": "^4.23.16"
   }
 }

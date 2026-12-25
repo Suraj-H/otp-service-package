@@ -1,17 +1,17 @@
 {
   "name": "@otp-service/express",
-  "version": "0.0.0",
+  "version": "0.1.2",
   "type": "module",
   "description": "Express route helpers for OTP generate and verify flows.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Suraj-H/otp-service-package-v2.git"
+    "url": "git+https://github.com/Suraj-H/otp-service-package.git"
   },
   "bugs": {
-    "url": "https://github.com/Suraj-H/otp-service-package-v2/issues"
+    "url": "https://github.com/Suraj-H/otp-service-package/issues"
   },
-  "homepage": "https://github.com/Suraj-H/otp-service-package-v2/tree/main/packages/express#readme",
+  "homepage": "https://github.com/Suraj-H/otp-service-package/tree/main/packages/express#readme",
   "sideEffects": false,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -22,7 +22,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "engines": {
     "node": ">=22.0.0"
@@ -44,7 +45,7 @@
     "express": "^4.21.0 || ^5.0.0"
   },
   "devDependencies": {
-    "@types/express": "^5.0.3",
-    "express": "^5.1.0"
+    "@types/express": "^5.0.6",
+    "express": "^5.3.0"
   }
 }

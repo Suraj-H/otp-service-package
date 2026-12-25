@@ -1,17 +1,17 @@
 {
   "name": "@otp-service/nest",
-  "version": "0.0.0",
+  "version": "0.1.2",
   "type": "module",
   "description": "Nest module and controller helpers for OTP flows.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Suraj-H/otp-service-package-v2.git"
+    "url": "git+https://github.com/Suraj-H/otp-service-package.git"
   },
   "bugs": {
-    "url": "https://github.com/Suraj-H/otp-service-package-v2/issues"
+    "url": "https://github.com/Suraj-H/otp-service-package/issues"
   },
-  "homepage": "https://github.com/Suraj-H/otp-service-package-v2/tree/main/packages/nest#readme",
+  "homepage": "https://github.com/Suraj-H/otp-service-package/tree/main/packages/nest#readme",
   "sideEffects": false,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -22,7 +22,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "engines": {
     "node": ">=22.0.0"
@@ -45,9 +46,9 @@
     "@nestjs/core": "^11.0.0"
   },
   "devDependencies": {
-    "@nestjs/common": "^11.1.6",
-    "@nestjs/core": "^11.1.6",
-    "@nestjs/testing": "^11.1.6",
+    "@nestjs/common": "^11.2.15",
+    "@nestjs/core": "^11.2.15",
+    "@nestjs/testing": "^11.2.15",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   }

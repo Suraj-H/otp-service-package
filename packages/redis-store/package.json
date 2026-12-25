@@ -1,17 +1,17 @@
 {
   "name": "@otp-service/redis-store",
-  "version": "0.0.0",
+  "version": "0.1.2",
   "type": "module",
   "description": "Redis-backed challenge state storage for OTP services.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Suraj-H/otp-service-package-v2.git"
+    "url": "git+https://github.com/Suraj-H/otp-service-package.git"
   },
   "bugs": {
-    "url": "https://github.com/Suraj-H/otp-service-package-v2/issues"
+    "url": "https://github.com/Suraj-H/otp-service-package/issues"
   },
-  "homepage": "https://github.com/Suraj-H/otp-service-package-v2/tree/main/packages/redis-store#readme",
+  "homepage": "https://github.com/Suraj-H/otp-service-package/tree/main/packages/redis-store#readme",
   "sideEffects": false,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -22,7 +22,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "engines": {
     "node": ">=22.0.0"
