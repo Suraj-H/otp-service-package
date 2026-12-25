@@ -56,11 +56,29 @@ export function createStarterExpressApp(
   });
 
   const generateHandler = createGenerateChallengeHandler({ otpService });
-  const verifyHandler = createVerifyChallengeHandler({ otpService });
+  // The phone number or email address of each session. A real app keeps this in its session store.
+  const sessions = new Map<string, string>();
+  const verifyHandler = createVerifyChallengeHandler({
+    // Log in the recipient that the library verified, never one from the request.
+    onVerified: ({ purpose, recipient }, _request, response) => {
+      if (purpose === "LOGIN") {
+        const sessionId = crypto.randomUUID();
+        sessions.set(sessionId, recipient);
+        // Add `secure: true` when you use HTTPS.
+        response.cookie("session", sessionId, { httpOnly: true, sameSite: "lax" });
+      }
+    },
+    otpService
+  });
 
   app.use(express.json());
   app.post("/otp/generate", generateHandler);
   app.post("/otp/verify", verifyHandler);
+  app.get("/me", (request, response) => {
+    const sessionId = /\bsession=([^;]+)/.exec(request.headers.cookie ?? "")?.[1];
+    const recipient = sessions.get(sessionId ?? "");
+    response.status(recipient === undefined ? 401 : 200).json({ recipient });
+  });
   app.get("/otp/debug/deliveries", (_request, response) => {
     response.json({
       deliveries: twilio.requests

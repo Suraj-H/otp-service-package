@@ -40,6 +40,9 @@ async function invokeJsonHandler(handler: RequestHandler, body: unknown) {
     statusCode: 200
   };
   const response = {
+    cookie() {
+      return response;
+    },
     json(payload: unknown) {
       responseState.body = payload;
       return response;
@@ -48,7 +51,7 @@ async function invokeJsonHandler(handler: RequestHandler, body: unknown) {
       responseState.statusCode = statusCode;
       return response;
     }
-  } as Parameters<typeof handler>[1];
+  } as unknown as Parameters<typeof handler>[1];
 
   await new Promise<void>((resolve, reject) => {
     const maybePromise = handler(request, response, (error?: unknown) => {

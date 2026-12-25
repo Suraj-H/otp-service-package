@@ -50,6 +50,18 @@ if (result.status === "SEND_LIMIT_EXCEEDED") {
 }
 ```
 
+### Verify
+
+```ts
+const verified = await otpService.verifyChallenge({ challengeId, otp });
+
+if (verified.status === "VERIFIED" && verified.purpose === "LOGIN") {
+  await logIn(verified.recipient); // your code
+}
+```
+
+Use `recipient`, `purpose` and `channel` from the result. They are the values that `generateChallenge` got. Do not use a phone number, email address or purpose from the verify request, because the client controls it. Do not send the full result to the client: it contains personal data. See [Who was verified](https://github.com/Suraj-H/otp-service-package/blob/main/docs/guides/security.md#who-was-verified).
+
 ### Send limit
 
 One recipient gets at most 3 codes in any 10 minutes. The limit is for all purposes together, because the purpose often comes from the client. A send that fails also counts.
@@ -65,7 +77,7 @@ A store has four methods. `takeAttempt`, `delete` and `takeSend` must each be **
 | Method | Must do |
 | ------ | ------- |
 | `create(record)` | Save the record until `expiresAt` |
-| `takeAttempt(challengeId)` | Lower `attemptsRemaining` by one (not below 0), and return the record **from before** the change. Return `null` if there is no record |
+| `takeAttempt(challengeId)` | Lower `attemptsRemaining` by one (not below 0), and return the full record **from before** the change. Return `null` if there is no record. `verifyChallenge` throws if `channel`, `purpose` or `recipient` is missing |
 | `delete(challengeId)` | Return `true` only for the call that removed the record |
 | `takeSend(key, maxSends, windowMilliseconds)` | Count one send and return `0`, or count nothing and return the milliseconds until the next send is possible |
 

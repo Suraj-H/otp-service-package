@@ -3,6 +3,7 @@ import type { FastifyReply, FastifyRequest, RouteHandlerMethod } from "fastify";
 import type {
   GenerateChallengeInput,
   OtpService,
+  VerifiedChallenge,
   VerifyChallengeInput,
   VerifyChallengeResult
 } from "@otp-service/core";
@@ -14,6 +15,14 @@ export interface CreateGenerateChallengeHandlerOptions {
 
 export interface CreateVerifyChallengeHandlerOptions {
   mapBody?: (body: unknown) => VerifyChallengeInput;
+  /**
+   * Runs after a correct code and before the 200 response. Log the user in here, for `verified.recipient`.
+   * Check `verified.purpose` first. Do not use a recipient or purpose from the request: the client controls it.
+   *
+   * It can set headers and cookies, but it must not send the response. If you need your own response body,
+   * call `otpService.verifyChallenge` in your own route. If it throws, the code stays used.
+   */
+  onVerified: (verified: VerifiedChallenge, request: FastifyRequest, reply: FastifyReply) => Promise<void> | void;
   otpService: OtpService;
 }
 
@@ -36,10 +45,21 @@ export function createGenerateChallengeHandler(
 export function createVerifyChallengeHandler(
   options: CreateVerifyChallengeHandlerOptions
 ): RouteHandlerMethod {
+  // For JavaScript apps: fail at startup, not after a user typed a correct code.
+  if (typeof options.onVerified !== "function") {
+    throw new TypeError("onVerified must be a function.");
+  }
+
   return async (request, reply) => {
     const input = (options.mapBody ?? mapVerifyChallengeBody)(request.body);
     const result = await options.otpService.verifyChallenge(input);
-    return reply.status(statusCodeForVerifyResult(result)).send(result);
+    if (result.status === "VERIFIED") {
+      await options.onVerified(result, request, reply);
+      // Only the server needs the recipient and the purpose.
+      return reply.status(200).send({ challengeId: result.challengeId, status: result.status });
+    }
+
+    return reply.status(statusCodeForFailure(result)).send(result);
   };
 }
 
@@ -128,10 +148,8 @@ function requireChannel(value: unknown): GenerateChallengeInput["channel"] {
   throw new FastifyOtpValidationError("Generate challenge channel must be either sms or email.");
 }
 
-function statusCodeForVerifyResult(result: VerifyChallengeResult): number {
+function statusCodeForFailure(result: Exclude<VerifyChallengeResult, VerifiedChallenge>): number {
   switch (result.status) {
-    case "VERIFIED":
-      return 200;
     case "INVALID":
       return 400;
     case "EXPIRED":

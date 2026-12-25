@@ -51,7 +51,13 @@ const otpService = createTwilioSmsOtpService({
 const app = express();
 app.use(express.json());
 app.post("/otp/generate", createGenerateChallengeHandler({ otpService }));
-app.post("/otp/verify", createVerifyChallengeHandler({ otpService }));
+app.post("/otp/verify", createVerifyChallengeHandler({
+  otpService,
+  onVerified: async ({ purpose, recipient }, request, response) => {
+    // Use these values. The client controls the values in the request.
+    if (purpose === "LOGIN") await startSession(response, recipient); // your code
+  }
+}));
 ```
 
 Email path: **`createResendEmailOtpService`** with **`resend`** options — see types in **`dist/index.d.ts`**.

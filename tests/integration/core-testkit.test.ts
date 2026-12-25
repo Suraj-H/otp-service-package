@@ -48,6 +48,9 @@ describe("core + testkit integration", () => {
       })
     ).resolves.toEqual({
       challengeId: "challenge-testkit",
+      channel: "sms",
+      purpose: "LOGIN",
+      recipient: "+15551234567",
       status: "VERIFIED"
     });
   });
