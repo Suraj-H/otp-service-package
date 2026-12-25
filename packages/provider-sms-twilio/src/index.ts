@@ -1,8 +1,9 @@
 import { Buffer } from "node:buffer";
 
-import { OtpDeliveryError, type DeliveryRequest, type OtpDelivery } from "@otp-service/core";
+import { deliveryOutcomeOf, OtpDeliveryError, type DeliveryRequest, type OtpDelivery } from "@otp-service/core";
 
 export interface TwilioHttpClient {
+  /** Sends the request one time. Do not retry here: the user can get a second message. Set a timeout. */
   post(
     url: string,
     input: {
@@ -96,7 +97,7 @@ export function createTwilioSmsProvider(
         throw new OtpDeliveryError({
           cause,
           code: "SMS_DELIVERY_TRANSPORT_ERROR",
-          deliveryOutcome: "OUTCOME_UNKNOWN",
+          deliveryOutcome: deliveryOutcomeOf({ error: cause }),
           message: "Twilio SMS delivery transport failed before provider acceptance was confirmed.",
           provider: "twilio",
           retryable: true
@@ -111,7 +112,7 @@ export function createTwilioSmsProvider(
         throw new OtpDeliveryError({
           cause,
           code: "INVALID_PROVIDER_RESPONSE",
-          deliveryOutcome: response.status >= 200 && response.status < 300 ? "OUTCOME_UNKNOWN" : "DEFINITIVE_FAILURE",
+          deliveryOutcome: deliveryOutcomeOf({ status: response.status }),
           message: "Twilio SMS provider returned an unreadable response payload.",
           provider: "twilio",
           retryable: response.status >= 500 || response.status === 429
@@ -122,7 +123,7 @@ export function createTwilioSmsProvider(
         throw new OtpDeliveryError({
           cause: payload,
           code: "SMS_DELIVERY_FAILED",
-          deliveryOutcome: "DEFINITIVE_FAILURE",
+          deliveryOutcome: deliveryOutcomeOf({ status: response.status }),
           message: "Twilio SMS delivery request failed.",
           provider: "twilio",
           retryable: response.status >= 500 || response.status === 429

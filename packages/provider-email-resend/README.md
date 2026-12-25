@@ -25,7 +25,8 @@ const delivery = createResendEmailProvider({
       fetch(url, {
         method: "POST",
         headers: input.headers,
-        body: input.body
+        body: input.body,
+        signal: AbortSignal.timeout(10_000)
       }).then(async (response) => ({
         json: () => response.json(),
         status: response.status
@@ -39,6 +40,13 @@ See **`CreateResendEmailProviderOptions`** in **`dist/index.d.ts`** for full fie
 ## Recipient format
 
 The recipient must be one plain address, for example `user@example.com`. `Name <user@example.com>`, lists and non-ASCII addresses give `INVALID_RECIPIENT`, and nothing is sent. Write an international domain in its ASCII form (`xn--…`).
+
+## Failures
+
+- A 4xx answer or no connection gives a `DEFINITIVE_FAILURE`: nothing was sent.
+- A 5xx, 408 or 409 answer, a timeout or a broken connection gives `OUTCOME_UNKNOWN`: the user can still get the message.
+
+Set a timeout in your HTTP client, and do not retry in it. See [When a send fails](https://github.com/Suraj-H/otp-service-package/blob/main/docs/guides/delivery-failures.md).
 
 ## Security
 

@@ -27,10 +27,13 @@ Version 0.1 read the record, compared, and then wrote the result. Two parallel c
 | 9 | One recipient gets at most `maxSends` codes in any period of `windowSeconds`. | **Proved**, tested with Redis |
 | 10 | `purpose`, `channel`, letter case and outer spaces do not give new sends. | Tested |
 | 11 | The Twilio and Resend providers accept only one spelling of an address, apart from letter case. | Tested |
+| 12 | If a code was sent, `generateChallenge` returns its `challengeId` and the code can be verified, for every answer or failure of the provider. | Tested with real HTTP and Redis |
+| 13 | If a message was certainly not sent, `generateChallenge` throws and no challenge stays in the store. | Tested with real HTTP and Redis |
+| 14 | One `generateChallenge` call makes at most one request to the provider. | Tested |
 
 - **Proved**: [verify-challenge.smt2](proofs/verify-challenge.smt2) and [send-limit.smt2](proofs/send-limit.smt2) are induction proofs for any number of callers and any limit. Z3 checks them. They are proofs about a model of the algorithm, not about the TypeScript code.
 - **Checked**: [verify-challenge.test.ts](../tests/invariants/verify-challenge.test.ts) runs the real code in every order of up to 4 parallel calls, for limits 1 to 3. This is complete inside those bounds only.
-- **Tested**: property tests with random input. They can find a counterexample, but they do not prove the rule. See [send-limit.test.ts](../tests/invariants/send-limit.test.ts). [core-redis.test.ts](../tests/integration/core-redis.test.ts) needs a real Redis.
+- **Tested**: property tests with random input. They can find a counterexample, but they do not prove the rule. See [send-limit.test.ts](../tests/invariants/send-limit.test.ts), [delivery-outcome.test.ts](../tests/invariants/delivery-outcome.test.ts) and [delivery-failures.test.ts](../tests/integration/delivery-failures.test.ts). [core-redis.test.ts](../tests/integration/core-redis.test.ts) needs a real Redis.
 
 ## The rules depend on these assumptions
 
@@ -38,6 +41,8 @@ Version 0.1 read the record, compared, and then wrote the result. Two parallel c
 - `challengeId` is unique. The default is `randomUUID()`.
 - Redis does not lose a confirmed write. A failover can lose one, because Redis replication is asynchronous. Then a used attempt, a used challenge or a counted send can come back.
 - The Redis clock does not go back. If it does, a recipient can wait longer.
+- For rule 12: the provider sends nothing when it answers 4xx, except 408 and 409, or when there is no connection. The HTTP client makes one request and does not retry. The app server does not stop during the send. See [delivery-failures.md](guides/delivery-failures.md) for the sources.
+- A custom `OtpDelivery` uses `DEFINITIVE_FAILURE` only if nothing was sent.
 - A custom `OtpDelivery` sends only to one spelling of each address.
 - All instances use this version. During a rolling deploy, a 0.1 instance can still break rules 1 to 3, and it does not count sends.
 
@@ -46,6 +51,7 @@ Version 0.1 read the record, compared, and then wrote the result. Two parallel c
 - **A limit for each client.** The send limit is for one recipient. One client can still request codes for many recipients. Limit that in your app, for example per IP address.
 - **One limit for one person.** `user+1@example.com` and `user+2@example.com` can be the same mailbox, but the library counts them separately.
 - **Protection of the recipient's quota.** Anyone who can call your generate route can use the 3 sends of a recipient. Then the real user must wait. Every limit per recipient has this cost.
-- **A refund.** A send that fails also counts.
+- **A refund.** A send that fails also counts, also when the provider refused it. Otherwise a client could flood your provider account with requests that fail.
+- **Arrival.** `CHALLENGE_CREATED` does not mean that the message arrived.
 - **Strict order for parallel calls.** Example with limit 1: a correct guess takes the last attempt, a parallel wrong guess gets `ATTEMPTS_EXCEEDED`, and then the correct guess gets `VERIFIED`.
 - **A free retry after a crash.** If the process stops after it uses an attempt, that attempt stays used.

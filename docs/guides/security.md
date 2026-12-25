@@ -22,7 +22,7 @@ You still need to:
 - authenticate and authorize your OTP endpoints
 - limit requests per client, for example per IP address: the send limit is per recipient, so it does not stop one client that requests codes for many recipients
 - avoid logging raw request bodies that may contain submitted OTPs
-- choose safe observability patterns around provider failures
+- log provider failures safely: use `onDeliveryUnknown`, and do not log `error.cause` without a check (see [delivery-failures.md](delivery-failures.md))
 
 ## Secrets
 

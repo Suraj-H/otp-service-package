@@ -239,7 +239,7 @@ describe("@otp-service/core", () => {
     expect(await store.get("challenge-definitive-failure")).toBeNull();
   });
 
-  it("preserves the stored challenge when delivery outcome is ambiguous", async () => {
+  it("returns the challenge ID when the delivery outcome is ambiguous", async () => {
     const store = new InMemoryChallengeStore();
     const service = createOtpService({
       challengeIdGenerator: () => "challenge-ambiguous-failure",
@@ -252,6 +252,7 @@ describe("@otp-service/core", () => {
           retryable: true
         })
       ),
+      onDeliveryUnknown: () => undefined,
       otpGenerator: () => "123456",
       policy: {
         maxVerifyAttempts: 3,
@@ -268,10 +269,7 @@ describe("@otp-service/core", () => {
         purpose: "LOGIN",
         recipient: "+15551234567"
       })
-    ).rejects.toMatchObject({
-      code: "SMS_DELIVERY_TRANSPORT_ERROR",
-      deliveryOutcome: "OUTCOME_UNKNOWN"
-    });
+    ).resolves.toMatchObject({ challengeId: "challenge-ambiguous-failure", status: "CHALLENGE_CREATED" });
 
     expect(store.mustGet("challenge-ambiguous-failure").otpHash).not.toBe("123456");
   });

@@ -26,7 +26,8 @@ const delivery = createTwilioSmsProvider({
       fetch(url, {
         method: "POST",
         headers: input.headers,
-        body: input.body
+        body: input.body,
+        signal: AbortSignal.timeout(10_000)
       }).then(async (response) => ({
         json: () => response.json(),
         status: response.status
@@ -40,6 +41,13 @@ See **`CreateTwilioSmsProviderOptions`** in **`dist/index.d.ts`** for details.
 ## Recipient format
 
 The recipient must be an E.164 number, for example `+15551234567`: a `+`, the country code and the number, without spaces or punctuation. Other formats give `INVALID_RECIPIENT`, and nothing is sent. Convert user input before you call `generateChallenge`.
+
+## Failures
+
+- A 4xx answer or no connection gives a `DEFINITIVE_FAILURE`: nothing was sent.
+- A 5xx, 408 or 409 answer, a timeout or a broken connection gives `OUTCOME_UNKNOWN`: the user can still get the message.
+
+Set a timeout in your HTTP client, and do not retry in it. See [When a send fails](https://github.com/Suraj-H/otp-service-package/blob/main/docs/guides/delivery-failures.md).
 
 ## Security
 

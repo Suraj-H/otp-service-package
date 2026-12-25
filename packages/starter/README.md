@@ -43,7 +43,7 @@ const otpService = createTwilioSmsOtpService({
     authToken: process.env.TWILIO_AUTH_TOKEN!,
     from: process.env.TWILIO_FROM!,
     httpClient: {
-      post: (url, input) => fetch(url, { method: "POST", headers: input.headers, body: input.body })
+      post: (url, input) => fetch(url, { method: "POST", headers: input.headers, body: input.body, signal: AbortSignal.timeout(10_000) })
     }
   }
 });
@@ -55,6 +55,10 @@ app.post("/otp/verify", createVerifyChallengeHandler({ otpService }));
 ```
 
 Email path: **`createResendEmailOtpService`** with **`resend`** options — see types in **`dist/index.d.ts`**.
+
+## When a send fails
+
+If the user can still get the code, for example after a timeout, `generateChallenge` returns the `challengeId` as usual. Pass **`onDeliveryUnknown`** to log the error. See [When a send fails](https://github.com/Suraj-H/otp-service-package/blob/main/docs/guides/delivery-failures.md).
 
 ## Exports
 

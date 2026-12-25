@@ -30,6 +30,7 @@ export const DEFAULT_OTP_POLICY: OtpPolicy = {
 export interface StarterOtpOptionsBase {
   challengeIdGenerator?: CreateOtpServiceOptions["challengeIdGenerator"];
   clock?: CreateOtpServiceOptions["clock"];
+  onDeliveryUnknown?: CreateOtpServiceOptions["onDeliveryUnknown"];
   otpGenerator?: CreateOtpServiceOptions["otpGenerator"];
   policy?: Partial<OtpPolicy>;
   redis: {
@@ -127,12 +128,13 @@ export type {
 
 function toOptionalOtpServiceOverrides(
   options: StarterOtpOptionsBase
-): Pick<CreateOtpServiceOptions, "challengeIdGenerator" | "clock" | "otpGenerator"> {
+): Pick<CreateOtpServiceOptions, "challengeIdGenerator" | "clock" | "onDeliveryUnknown" | "otpGenerator"> {
   return {
     ...(options.challengeIdGenerator
       ? { challengeIdGenerator: options.challengeIdGenerator }
       : {}),
     ...(options.clock ? { clock: options.clock } : {}),
+    ...(options.onDeliveryUnknown ? { onDeliveryUnknown: options.onDeliveryUnknown } : {}),
     ...(options.otpGenerator ? { otpGenerator: options.otpGenerator } : {})
   };
 }

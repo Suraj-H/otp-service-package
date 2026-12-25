@@ -34,7 +34,8 @@ const otpService = createOtpService({
       post: (url, input) => fetch(url, {
         body: input.body,
         headers: input.headers,
-        method: "POST"
+        method: "POST",
+        signal: AbortSignal.timeout(10_000)
       })
     }
   }),
