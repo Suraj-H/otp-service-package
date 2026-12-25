@@ -6,6 +6,7 @@ import {
   Inject,
   Module,
   Post,
+  Res,
   UnprocessableEntityException,
   type Type,
   type DynamicModule,
@@ -26,9 +27,14 @@ export interface CreateNestOtpModuleOptions {
   pathPrefix?: string;
 }
 
+/** The part of the HTTP response that the controller uses. Express and Fastify responses both have it. */
+export interface NestOtpResponse {
+  status(statusCode: number): unknown;
+}
+
 export interface NestOtpController {
   generateChallenge(body: unknown): Promise<ReturnType<OtpService["generateChallenge"]> extends Promise<infer T> ? T : never>;
-  verifyChallenge(body: unknown): Promise<VerifyChallengeResult>;
+  verifyChallenge(body: unknown, response: NestOtpResponse): Promise<VerifyChallengeResult>;
 }
 
 export type NestOtpControllerClass = Type<NestOtpController>;
@@ -67,9 +73,15 @@ export function createOtpController(pathPrefix = "otp"): NestOtpControllerClass 
     }
 
     @Post("verify")
-    async verifyChallenge(@Body() body: unknown): Promise<VerifyChallengeResult> {
+    async verifyChallenge(
+      @Body() body: unknown,
+      @Res({ passthrough: true }) response: NestOtpResponse
+    ): Promise<VerifyChallengeResult> {
       const input = mapVerifyChallengeBody(body);
-      return this.otpService.verifyChallenge(input);
+      const result = await this.otpService.verifyChallenge(input);
+      // Without this, Nest answers every POST with 201, also for a wrong OTP.
+      response.status(statusCodeForVerifyResult(result));
+      return result;
     }
   }
 
@@ -133,4 +145,17 @@ function requireChannel(value: unknown): GenerateChallengeInput["channel"] {
       message: "Generate challenge channel must be either sms or email."
     }
   });
+}
+
+function statusCodeForVerifyResult(result: VerifyChallengeResult): number {
+  switch (result.status) {
+    case "VERIFIED":
+      return 200;
+    case "INVALID":
+      return 400;
+    case "EXPIRED":
+      return 410;
+    case "ATTEMPTS_EXCEEDED":
+      return 429;
+  }
 }

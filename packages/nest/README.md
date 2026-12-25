@@ -26,6 +26,8 @@ import { createNestOtpModule } from "@otp-service/nest";
 export class AppModule {}
 ```
 
+The module adds **`POST /otp/generate`** (**201**) and **`POST /otp/verify`** (**200** / **400** / **410** / **429** depending on the outcome). Malformed bodies give **422**.
+
 For tests or advanced wiring you can also use **`createOtpController(pathPrefix)`** and **`OTP_SERVICE_TOKEN`**; see **`CreateNestOtpModuleOptions`** in **`dist/index.d.ts`**.
 
 ## Exports
