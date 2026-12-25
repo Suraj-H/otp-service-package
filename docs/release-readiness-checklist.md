@@ -23,10 +23,10 @@ RELEASE CONTEXT:
 - Packages: @otp-service/core, redis-store, testkit, provider-sms-twilio, provider-email-resend, express, fastify, nest, starter
 - Target: [internal npm / public npm / git tags only]
 - Node engines: root package.json engines field
-- Local must-run: pnpm install && pnpm lint && pnpm typecheck && pnpm test && pnpm build
-- On default branch: GitHub Actions also runs `pnpm verify:publishability` after the quality job (see `.github/workflows/ci.yml`)
+- Local must-run: pnpm install && pnpm check (with REDIS_URL)
+- CI runs the same `pnpm check` on every pull request and on main (see `.github/workflows/ci.yml`)
 - Docs entrypoints: README.md, docs/guides/*, [docs/publishing.md](publishing.md)
-- Known gaps: [e.g. `NPM_TOKEN` not set in GitHub yet, branch protection not enabled]
+- Known gaps: [e.g. npm packages not linked for trusted publishing yet, branch protection not enabled]
 ```
 
 ---
@@ -34,12 +34,11 @@ RELEASE CONTEXT:
 ## 2. Code quality and build
 
 - [ ] `pnpm install` succeeds on a clean clone (document any private registry requirements).
-- [ ] `pnpm audit --audit-level=high` passes (also enforced in CI).
+- [ ] `pnpm audit --audit-level=high` passes (also checked in CI on `main`).
 - [ ] `pnpm lint` passes.
 - [ ] `pnpm typecheck` passes.
 - [ ] `pnpm build` succeeds for all packages that define `build`.
 - [ ] `pnpm test` passes (unit and integration as configured in Vitest).
-- [ ] Optional: `pnpm test:coverage` passes; CI uploads a **`coverage-report`** artifact (`lcov.info` + summary) from the `test` job.
 - [ ] `pnpm verify:publishability` passes (runtime and consumer type resolution).
 - [ ] No stray debug logging or secrets in shipped source (search for API keys, tokens, `console.debug` in `packages/`).
 - [ ] No blocking `TODO` / `FIXME` on the public API surface without an explicit follow-up issue.
@@ -96,7 +95,7 @@ Skip web-only items (Core Web Vitals, image optimization) unless you ship a brow
 
 - [ ] Each example under `examples/*` installs and runs with documented environment variables (README per example).
 - [ ] Example READMEs reference correct package names and import paths (no stale paths to other repositories).
-- [ ] **CI** on PRs runs `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`; **push to `main`** also runs `pnpm verify:publishability` (see `.github/workflows/ci.yml`). Optionally add example smoke jobs later.
+- [ ] **CI** runs `pnpm check` on pull requests and on `main` (see `.github/workflows/ci.yml`).
 
 ---
 
@@ -124,11 +123,7 @@ Run from the repository root:
 
 ```bash
 pnpm install
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
-pnpm verify:publishability
+REDIS_URL=redis://localhost:6379 pnpm check
 ```
 
 ---

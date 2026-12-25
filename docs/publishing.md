@@ -1,6 +1,6 @@
 # Publishing to npm
 
-Industry-standard flow for this repo: **Changesets** + **`changesets/action`** (see [`.github/workflows/release.yml`](../.github/workflows/release.yml)) + **branch protection** so `main` is always green from CI.
+Industry-standard flow for this repo: **Changesets** + **`changesets/action`** (the `release` job in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) + npm **trusted publishing**. There is no npm token.
 
 ## 1. Canonical GitHub URL
 
@@ -23,22 +23,29 @@ pnpm sync-repo-url
 
 Commit the updated `package.json` files. GitHub keeps a redirect from the old URL for a while, but `origin` and published npm `repository` fields should match the canonical name.
 
-## 2. npm scope and token
+## 2. npm trusted publishing
 
-1. **Create the `@otp-service` org on npm** (required before the first publish). Open [Create an organization](https://www.npmjs.com/org/create), choose the name **`otp-service`**, and complete setup. Without this, `npm publish` fails with **`E404 Not Found`** on `PUT …/@otp-service%2f…` — npm has no namespace for that scope yet.
-2. Ensure the npm user tied to your token is a **member** of that org with permission to publish packages.
-3. Create a **granular** access token that can **publish** those packages ([Creating and viewing access tokens](https://docs.npmjs.com/creating-and-viewing-access-tokens), [About access tokens](https://docs.npmjs.com/about-access-tokens)).
-   - **Critical (granular tokens):** npm’s docs state that when you grant a token access to an **organization**, that token may be used for **managing organization settings and teams** — **it does not grant the right to publish packages** under that org. Your screenshots can show **Owner** on `otp-service` and an org-scoped token and you will still get **`E404 Not Found` on `PUT …/@otp-service%2f…`** until the token also has **Packages and scopes** permission to publish.
-   - Under **Packages and scopes**, add the **scope** **`@otp-service`** (or each package name such as `@otp-service/core`) with **Read and write**. Enable **Bypass two-factor authentication** for CI. The line “read and write access to all packages” must apply to **`@otp-service/*`**, not only organization administration.
-4. In the GitHub repo: **Settings → Secrets and variables → Actions** → add **`NPM_TOKEN`**.
+npm trusts the workflow file `ci.yml` of this repository, so no secret can expire or leak. Each package needs this link one time. Run this on your computer, signed in to npm (`npm login`) with write access to `@otp-service`:
 
-Publishing from CI requires a token that can publish **without interactive 2FA on publish** (2FA on login is fine; use automation tokens as npm documents).
+```bash
+for p in core express fastify nest provider-email-resend provider-sms-twilio redis-store starter testkit; do
+  npx npm@11 trust github "@otp-service/$p" --file ci.yml --repo Suraj-H/otp-service-package --allow-publish --yes
+done
+```
+
+- **Do this just before a release.** npm removes a new link if there is no publish within 2 days.
+- npm does not check the names when you save them. A mistake shows only at the publish step.
+- If you rename `ci.yml` or the repository, link the packages again.
+- After the first release, delete the old `NPM_TOKEN` secret. In the npm settings of each package, select **Require two-factor authentication and disallow tokens**.
+- A **new** package must be published by hand one time before you can link it.
+
+See the npm docs: [trusted publishers](https://docs.npmjs.com/trusted-publishers/) and [npm trust](https://docs.npmjs.com/cli/v11/commands/npm-trust/).
 
 **Alternative:** If you cannot use `@otp-service`, rename every package to a scope you already own (for example `@your-npm-username/...`), run `pnpm sync-repo-url` if needed, add a changeset, version, then publish — that is a larger manifest change.
 
 ## 3. CI before release
 
-[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) must stay green on **`main`** (including `verify:publishability`). Prefer **branch protection**: require this check before merging.
+The `release` job starts only when the `lint` and `test` jobs pass on the same commit. `test` includes `verify:publishability`. Prefer **branch protection** too: require `lint`, `test` and `audit` before merging.
 
 ## 4. Version line: **0.1.0** first
 
@@ -48,20 +55,20 @@ First public line uses semver **0.x** (`0.1.0`): signals “usable on npm” wit
 
 On every push to **`main`**:
 
-1. **Release** workflow runs `changesets/action`.
+1. After `lint` and `test` pass, the **`release`** job runs `changesets/action`.
 2. If there are **pending changeset files**, it opens or updates a PR titled **“chore: version packages”** (versions + `CHANGELOG.md` per package, lockfile updated via `pnpm run ci:version`).
 3. **Merge that PR** when ready.
 4. On the next push to **`main`** (the merge commit), if there is nothing left to version but there are **unpublished versions**, the action runs **`pnpm run ci:publish`** (`pnpm build` then `changeset publish`).
 
-If **`NPM_TOKEN`** is missing, the publish step fails — add the secret before merging the version PR.
+If the packages are not linked (section 2), the publish step fails and publishes nothing. Link them before you merge the version PR.
 
 ### GitHub: Actions cannot open the version PR
 
-If the Release workflow logs show **`GitHub Actions is not permitted to create or approve pull requests`**, the bot can still push branch **`changeset-release/main`**. Merge it into **`main`** manually (or open a PR yourself from that branch). To allow the bot to open PRs later: **Settings → Actions → General → Workflow permissions** → **Read and write**, and ensure your **organization policy** allows it.
+If the `release` job logs show **`GitHub Actions is not permitted to create or approve pull requests`**, the bot can still push branch **`changeset-release/main`**. Merge it into **`main`** manually (or open a PR yourself from that branch). To allow the bot to open PRs later: **Settings → Actions → General → Workflow permissions** → **Read and write**, and ensure your **organization policy** allows it.
 
 ### Re-run publish after fixing npm
 
-If publish failed but **`main`** already shows **`0.1.0`**, fix the npm org/token, update **`NPM_TOKEN`** if needed, then re-run the **Release** workflow (**Actions → Release → Run workflow**) or push an empty commit to **`main`**.
+If the publish failed, fix the npm link, then open the run in **Actions** and choose **Re-run failed jobs**. Versions that are already on npm are skipped.
 
 ## 6. Manual escape hatch
 

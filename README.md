@@ -201,6 +201,9 @@ Full runnable shape: [examples/starter-express-sms/README.md](examples/starter-e
 
 ```bash
 pnpm install
+REDIS_URL=redis://localhost:6379 pnpm check   # everything that CI checks, in parallel
+
+# or one at a time:
 pnpm build
 pnpm test
 pnpm test:coverage
@@ -215,7 +218,7 @@ Package conventions: [docs/conventions/package-template.md](docs/conventions/pac
 
 ## Release & npm
 
-Versioning uses [Changesets](https://github.com/changesets/changesets). CI publishes from [`.github/workflows/release.yml`](.github/workflows/release.yml) with **`NPM_TOKEN`**. Setup and token pitfalls (including granular npm tokens): [docs/publishing.md](docs/publishing.md). Pre-release checklist: [docs/release-readiness-checklist.md](docs/release-readiness-checklist.md).
+Versioning uses [Changesets](https://github.com/changesets/changesets). The `release` job in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) publishes with npm trusted publishing, without a token. Setup: [docs/publishing.md](docs/publishing.md). Pre-release checklist: [docs/release-readiness-checklist.md](docs/release-readiness-checklist.md).
 
 ```bash
 pnpm changeset
