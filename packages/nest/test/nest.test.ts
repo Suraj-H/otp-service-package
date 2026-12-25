@@ -55,15 +55,17 @@ describe("@otp-service/nest", () => {
     });
     expect(delivery.lastRequest().otp).toBe("123456");
 
+    const statusCodes: number[] = [];
     await expect(
-      controller.verifyChallenge({
-        challengeId: "challenge-nest",
-        otp: "123456"
-      })
+      controller.verifyChallenge(
+        { challengeId: "challenge-nest", otp: "123456" },
+        { status: (statusCode) => statusCodes.push(statusCode) }
+      )
     ).resolves.toEqual({
       challengeId: "challenge-nest",
       status: "VERIFIED"
     });
+    expect(statusCodes).toEqual([200]);
   });
 
   it("throws Nest validation exceptions for malformed request bodies", async () => {

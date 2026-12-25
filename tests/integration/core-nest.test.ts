@@ -27,10 +27,10 @@ describe("core + nest integration", () => {
     expect(delivery.lastRequest().otp).toBe("123456");
 
     await expect(
-      controller.verifyChallenge({
-        challengeId: generateResult.challengeId,
-        otp: "123456"
-      })
+      controller.verifyChallenge(
+        { challengeId: generateResult.challengeId, otp: "123456" },
+        { status: () => undefined }
+      )
     ).resolves.toEqual({
       challengeId: generateResult.challengeId,
       status: "VERIFIED"
