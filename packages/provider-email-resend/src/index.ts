@@ -1,6 +1,7 @@
-import { OtpDeliveryError, type DeliveryRequest, type OtpDelivery } from "@otp-service/core";
+import { deliveryOutcomeOf, OtpDeliveryError, type DeliveryRequest, type OtpDelivery } from "@otp-service/core";
 
 export interface ResendHttpClient {
+  /** Sends the request one time. Do not retry here: the user can get a second message. Set a timeout. */
   post(
     url: string,
     input: {
@@ -99,7 +100,7 @@ export function createResendEmailProvider(
         throw new OtpDeliveryError({
           cause,
           code: "EMAIL_DELIVERY_TRANSPORT_ERROR",
-          deliveryOutcome: "OUTCOME_UNKNOWN",
+          deliveryOutcome: deliveryOutcomeOf({ error: cause }),
           message: "Resend email delivery transport failed before provider acceptance was confirmed.",
           provider: "resend",
           retryable: true
@@ -114,7 +115,7 @@ export function createResendEmailProvider(
         throw new OtpDeliveryError({
           cause,
           code: "INVALID_PROVIDER_RESPONSE",
-          deliveryOutcome: response.status >= 200 && response.status < 300 ? "OUTCOME_UNKNOWN" : "DEFINITIVE_FAILURE",
+          deliveryOutcome: deliveryOutcomeOf({ status: response.status }),
           message: "Resend email provider returned an unreadable response payload.",
           provider: "resend",
           retryable: response.status >= 500 || response.status === 429
@@ -125,7 +126,7 @@ export function createResendEmailProvider(
         throw new OtpDeliveryError({
           cause: payload,
           code: "EMAIL_DELIVERY_FAILED",
-          deliveryOutcome: "DEFINITIVE_FAILURE",
+          deliveryOutcome: deliveryOutcomeOf({ status: response.status }),
           message: "Resend email delivery request failed.",
           provider: "resend",
           retryable: response.status >= 500 || response.status === 429

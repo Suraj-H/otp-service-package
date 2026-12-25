@@ -45,6 +45,34 @@ describe("HTTP contract", () => {
     expect(await post(name, "verify", second)).toMatchObject({ body: { status: "ATTEMPTS_EXCEEDED" }, status: 429 });
   });
 
+  it.each(Object.keys(frameworks))("%s gives the challenge ID when the provider can have sent the code before it failed", async (name) => {
+    let otp = "";
+    const service = createOtpService({
+      delivery: {
+        sendChallenge: (request) => {
+          otp = request.otp;
+          return Promise.reject(new Error("socket hang up"));
+        }
+      },
+      onDeliveryUnknown: () => undefined,
+      policy: { maxVerifyAttempts: 3, otpLength: 6, ttlSeconds: 600 },
+      signer: hmacOtpSigner({ secret: "http-secret" }),
+      store: new InMemoryChallengeStore()
+    });
+    const app = `${name} after a broken connection`;
+    const verified: unknown[] = [];
+    const start = frameworks[name] as (typeof frameworks)[string];
+    apps.set(app, await start(service, (challenge) => void verified.push(challenge)));
+
+    const { body, status } = await post(app, "generate", { channel: "sms", purpose: "LOGIN", recipient: "+15551234567" });
+    expect(status).toBe(201);
+    // The client gets the same fields as always, and nothing from the error.
+    expect(Object.keys(body as object).sort()).toEqual(["challengeId", "expiresAt", "status"]);
+    const { challengeId } = body as { challengeId: string };
+    expect(await post(app, "verify", { challengeId, otp })).toMatchObject({ body: { status: "VERIFIED" }, status: 200 });
+    expect(verified).toEqual([expect.objectContaining({ purpose: "LOGIN", recipient: "+15551234567" })]);
+  });
+
   it.each(Object.keys(frameworks))("%s sends 3 codes to one recipient, and then answers 429", async (name) => {
     const recipient = `limit on ${name}`;
     const sentBefore = delivery.requests.length;

@@ -50,6 +50,13 @@ if (result.status === "SEND_LIMIT_EXCEEDED") {
 }
 ```
 
+### When a send fails
+
+- **Certainly not sent** (the provider refused, or there was no connection): `generateChallenge` throws the `OtpDeliveryError`, and no challenge stays in the store.
+- **Unknown** (timeout, broken connection, 5xx): the user can still get the code, so you get `CHALLENGE_CREATED` as usual. Pass `onDeliveryUnknown: (error, challengeId) => …` to log the error. Without it, Node.js prints a warning.
+
+The table of all failures, and the rules for timeouts and retries: [When a send fails](https://github.com/Suraj-H/otp-service-package/blob/main/docs/guides/delivery-failures.md).
+
 ### Verify
 
 ```ts
@@ -94,6 +101,7 @@ SQL example for `takeAttempt` (PostgreSQL): lock the row with `SELECT … FOR UP
 | `DEFAULT_SEND_LIMIT`                                    | 3 sends in 600 seconds               |
 | `hmacOtpSigner`                                         | HMAC-based OTP hashing for storage   |
 | `OtpDeliveryError`                                      | Typed delivery failure from adapters |
+| `deliveryOutcomeOf`                                     | For adapters: was a message sent?    |
 | Types: `ChallengeStore`, `OtpDelivery`, `OtpService`, … | Implement or consume contracts       |
 
 

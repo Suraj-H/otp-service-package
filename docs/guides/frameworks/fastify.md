@@ -15,6 +15,8 @@ Generate responses map to:
 
 - `CHALLENGE_CREATED` -> `201`
 - `SEND_LIMIT_EXCEEDED` -> `429` with a `Retry-After` header
+- the send failed, but the user can still get the code -> `201`, the same as `CHALLENGE_CREATED` (see [When a send fails](../delivery-failures.md))
+- the provider answered 4xx, or there was no connection -> `500` from Fastify, or the status of your own error handler
 - validation errors, and a recipient or channel that the provider refuses -> `422`
 
 Verify responses map to:
