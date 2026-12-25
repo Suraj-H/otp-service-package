@@ -11,6 +11,12 @@ Use `@otp-service/fastify` when your service owns Fastify routes and wants OTP-s
 
 ## HTTP Semantics
 
+Generate responses map to:
+
+- `CHALLENGE_CREATED` -> `201`
+- `SEND_LIMIT_EXCEEDED` -> `429` with a `Retry-After` header
+- validation errors -> `422`
+
 Verify responses map to:
 
 - `VERIFIED` -> `200`
@@ -29,4 +35,4 @@ app.post("/otp/verify", createVerifyChallengeHandler({ otpService }));
 
 ## Reference
 
-- example app: [examples/fastify-email](/Users/surajh/Projects/otp-service-package/examples/fastify-email/README.md)
+- example app: [examples/fastify-email](../../../examples/fastify-email/README.md)

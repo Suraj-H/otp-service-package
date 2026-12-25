@@ -10,6 +10,12 @@ Use `@otp-service/express` when your service already owns its Express routes and
 
 ## HTTP Semantics
 
+Generate responses map to:
+
+- `CHALLENGE_CREATED` -> `201`
+- `SEND_LIMIT_EXCEEDED` -> `429` with a `Retry-After` header
+- validation errors -> `422`
+
 Verify responses map to:
 
 - `VERIFIED` -> `200`
@@ -27,5 +33,5 @@ app.post("/otp/verify", createVerifyChallengeHandler({ otpService }));
 
 ## Reference
 
-- example app: [examples/express-sms](/Users/surajh/Projects/otp-service-package/examples/express-sms/README.md)
-- quickstart path: [examples/starter-express-sms](/Users/surajh/Projects/otp-service-package/examples/starter-express-sms/README.md)
+- example app: [examples/express-sms](../../../examples/express-sms/README.md)
+- quickstart path: [examples/starter-express-sms](../../../examples/starter-express-sms/README.md)

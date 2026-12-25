@@ -41,6 +41,7 @@ const otpService = createOtpService({
   policy: {
     maxVerifyAttempts: 3,
     otpLength: 6,
+    sendLimit: { maxSends: 3, windowSeconds: 600 },
     ttlSeconds: 600
   },
   signer: hmacOtpSigner({

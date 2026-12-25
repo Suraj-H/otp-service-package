@@ -164,9 +164,9 @@ const otp = createOtpService({
   signer: hmacOtpSigner({ secret: env.OTP_SECRET }),
   policy: {
     ttlSeconds: 600,
-    maxGenerateAttempts: 3,
     maxVerifyAttempts: 3,
     otpLength: 6,
+    sendLimit: { maxSends: 3, windowSeconds: 600 },
   },
 });
 ```
@@ -259,4 +259,4 @@ Test support requirements:
 - Which SMS provider and which email provider should be the single v1 defaults?
 - Should the starter package re-export framework helpers directly or stay runtime-agnostic?
 - What Node.js version support policy should be declared for the first release?
-- Should rate limiting be challenge-only in the core, with identifier/IP policies as optional extensions?
+- ~~Should rate limiting be challenge-only in the core, with identifier/IP policies as optional extensions?~~ Decided: the core limits attempts per challenge and sends per recipient, on by default. A limit per client or IP address stays in the app.

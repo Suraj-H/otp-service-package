@@ -1,5 +1,6 @@
 import {
   createOtpService,
+  DEFAULT_SEND_LIMIT,
   hmacOtpSigner,
   type CreateOtpServiceOptions,
   type OtpPolicy,
@@ -22,6 +23,7 @@ import {
 export const DEFAULT_OTP_POLICY: OtpPolicy = {
   maxVerifyAttempts: 3,
   otpLength: 6,
+  sendLimit: DEFAULT_SEND_LIMIT,
   ttlSeconds: 600
 };
 
@@ -77,6 +79,7 @@ export function resolvePolicy(policy: Partial<OtpPolicy> = {}): OtpPolicy {
   return {
     maxVerifyAttempts: policy.maxVerifyAttempts ?? DEFAULT_OTP_POLICY.maxVerifyAttempts,
     otpLength: policy.otpLength ?? DEFAULT_OTP_POLICY.otpLength,
+    sendLimit: policy.sendLimit ?? DEFAULT_SEND_LIMIT,
     ttlSeconds: policy.ttlSeconds ?? DEFAULT_OTP_POLICY.ttlSeconds
   };
 }
@@ -103,6 +106,7 @@ export type {
   OtpPolicy,
   OtpService,
   OtpSigner,
+  SendLimit,
   VerifyChallengeInput,
   VerifyChallengeResult
 } from "@otp-service/core";

@@ -21,10 +21,18 @@ class AppModule {}
 
 The package keeps OTP lifecycle behavior in `core`. Nest only contributes the module and controller integration layer.
 
-## Validation Behavior
+## HTTP Semantics
 
-Malformed request bodies are mapped to `UnprocessableEntityException` with a `VALIDATION_ERROR` payload.
+The routes are `POST /otp/generate` and `POST /otp/verify`. The status codes are the same as in the Express and Fastify packages, on both Nest HTTP adapters:
+
+- `CHALLENGE_CREATED` -> `201`
+- `SEND_LIMIT_EXCEEDED` -> `429` with a `Retry-After` header
+- `VERIFIED` -> `200`
+- `INVALID` -> `400`
+- `EXPIRED` -> `410`
+- `ATTEMPTS_EXCEEDED` -> `429`
+- validation errors -> `422` (`UnprocessableEntityException` with a `VALIDATION_ERROR` payload)
 
 ## Reference
 
-- example app: [examples/nest-sms](/Users/surajh/Projects/otp-service-package/examples/nest-sms/README.md)
+- example app: [examples/nest-sms](../../../examples/nest-sms/README.md)
