@@ -87,6 +87,34 @@ describe("@otp-service/provider-email-resend", () => {
     expect(client.requests).toHaveLength(0);
   });
 
+  it.each([
+    "Any text <user@example.com>",
+    "user@example.com, other@example.com",
+    "user@example.com (note)",
+    "\"user\"@example.com",
+    " user@example.com",
+    "user@example.com.",
+    "us\u00ader@example.com",
+    "user@ｅxample.com"
+  ])("refuses the recipient %j, so each address has only one accepted spelling", async (recipient) => {
+    const client = new RecordingResendHttpClient({
+      json: { id: "email_123" },
+      status: 200
+    });
+    const provider = createResendEmailProvider({
+      apiKey: "re_test_key",
+      from: "otp@example.com",
+      httpClient: client
+    });
+
+    await expect(provider.sendChallenge({ ...exampleRequest(), recipient })).rejects.toMatchObject({
+      code: "INVALID_RECIPIENT",
+      deliveryOutcome: "DEFINITIVE_FAILURE",
+      retryable: false
+    });
+    expect(client.requests).toEqual([]);
+  });
+
   it("rejects malformed Resend success payloads instead of trusting them", async () => {
     const client = new RecordingResendHttpClient({
       json: { status: "queued" },

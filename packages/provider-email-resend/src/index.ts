@@ -28,6 +28,12 @@ interface ResendSuccessResponse {
   id: string;
 }
 
+/**
+ * One address and nothing else. Resend also accepts `Name <user@example.com>`, but the recipient often
+ * comes from the client, who could then write any text in the name. Pattern: the HTML email input.
+ */
+const BARE_EMAIL_ADDRESS = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
+
 export function createResendEmailProvider(
   options: CreateResendEmailProviderOptions
 ): OtpDelivery {
@@ -45,16 +51,43 @@ export function createResendEmailProvider(
         });
       }
 
+      if (!BARE_EMAIL_ADDRESS.test(request.recipient)) {
+        // With a second spelling of one address, a client could pass the send limit.
+        throw new OtpDeliveryError({
+          code: "INVALID_RECIPIENT",
+          deliveryOutcome: "DEFINITIVE_FAILURE",
+          message: "Resend email recipient must be one plain address, for example user@example.com.",
+          provider: "resend",
+          retryable: false
+        });
+      }
+
+      let body: string;
+
+      try {
+        body = JSON.stringify({
+          from: options.from,
+          subject: formatSubject(options, request),
+          text: formatText(options, request),
+          to: [request.recipient]
+        });
+      } catch (cause) {
+        // Nothing was sent, so this is not a transport error, and a retry gives the same result.
+        throw new OtpDeliveryError({
+          cause,
+          code: "MESSAGE_FORMAT_ERROR",
+          deliveryOutcome: "DEFINITIVE_FAILURE",
+          message: "Resend email formatter failed.",
+          provider: "resend",
+          retryable: false
+        });
+      }
+
       let response: ResendHttpResponse;
 
       try {
         response = await options.httpClient.post(buildEmailsUrl(options), {
-          body: JSON.stringify({
-            from: options.from,
-            subject: formatSubject(options, request),
-            text: formatText(options, request),
-            to: [request.recipient]
-          }),
+          body,
           headers: {
             authorization: `Bearer ${options.apiKey}`,
             "content-type": "application/json"

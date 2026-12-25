@@ -18,6 +18,8 @@ pnpm test
 pnpm build
 ```
 
+`pnpm test` skips the tests that need a real Redis. To run them too, start Redis 6.0 or later and set `REDIS_URL=redis://localhost:6379`. CI always runs them.
+
 Optional: `pnpm test:coverage` (same as CI `test` job; HTML + `lcov.info` under `coverage/`).
 
 `pnpm install` runs **`prepare`** → **Husky** installs Git hooks. Commits run **lint-staged** (`eslint --fix` on staged `.ts` / `.mjs`). To skip hooks once: `git commit --no-verify`. In environments without `.git` (some Docker builds), use `HUSKY=0 pnpm install`.

@@ -6,6 +6,7 @@ import {
   Inject,
   Module,
   Post,
+  Res,
   UnprocessableEntityException,
   type Type,
   type DynamicModule,
@@ -14,6 +15,7 @@ import {
 
 import type {
   GenerateChallengeInput,
+  GenerateChallengeResult,
   OtpService,
   VerifyChallengeInput,
   VerifyChallengeResult
@@ -26,9 +28,15 @@ export interface CreateNestOtpModuleOptions {
   pathPrefix?: string;
 }
 
+/** The part of the HTTP response that the controller uses. Express and Fastify responses both have it. */
+export interface NestOtpResponse {
+  header(name: string, value: string): unknown;
+  status(statusCode: number): unknown;
+}
+
 export interface NestOtpController {
-  generateChallenge(body: unknown): Promise<ReturnType<OtpService["generateChallenge"]> extends Promise<infer T> ? T : never>;
-  verifyChallenge(body: unknown): Promise<VerifyChallengeResult>;
+  generateChallenge(body: unknown, response: NestOtpResponse): Promise<GenerateChallengeResult>;
+  verifyChallenge(body: unknown, response: NestOtpResponse): Promise<VerifyChallengeResult>;
 }
 
 export type NestOtpControllerClass = Type<NestOtpController>;
@@ -61,19 +69,34 @@ export function createOtpController(pathPrefix = "otp"): NestOtpControllerClass 
     constructor(@Inject(OTP_SERVICE_TOKEN) public readonly otpService: OtpService) {}
 
     @Post("generate")
-    async generateChallenge(@Body() body: unknown) {
+    async generateChallenge(
+      @Body() body: unknown,
+      @Res({ passthrough: true }) response: NestOtpResponse
+    ): Promise<GenerateChallengeResult> {
       const input = mapGenerateChallengeBody(body);
-      return this.otpService.generateChallenge(input);
+      const result = await this.otpService.generateChallenge(input);
+      if (result.status === "SEND_LIMIT_EXCEEDED") {
+        response.status(429);
+        response.header("retry-after", String(result.retryAfterSeconds));
+      }
+
+      return result;
     }
 
     @Post("verify")
-    async verifyChallenge(@Body() body: unknown): Promise<VerifyChallengeResult> {
+    async verifyChallenge(
+      @Body() body: unknown,
+      @Res({ passthrough: true }) response: NestOtpResponse
+    ): Promise<VerifyChallengeResult> {
       const input = mapVerifyChallengeBody(body);
-      return this.otpService.verifyChallenge(input);
+      const result = await this.otpService.verifyChallenge(input);
+      // Without this, Nest answers every POST with 201, also for a wrong OTP.
+      response.status(statusCodeForVerifyResult(result));
+      return result;
     }
   }
 
-  return OtpController as NestOtpControllerClass;
+  return OtpController;
 }
 
 function mapGenerateChallengeBody(body: unknown): GenerateChallengeInput {
@@ -133,4 +156,17 @@ function requireChannel(value: unknown): GenerateChallengeInput["channel"] {
       message: "Generate challenge channel must be either sms or email."
     }
   });
+}
+
+function statusCodeForVerifyResult(result: VerifyChallengeResult): number {
+  switch (result.status) {
+    case "VERIFIED":
+      return 200;
+    case "INVALID":
+      return 400;
+    case "EXPIRED":
+      return 410;
+    case "ATTEMPTS_EXCEEDED":
+      return 429;
+  }
 }

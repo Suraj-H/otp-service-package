@@ -1,6 +1,6 @@
 # @otp-service/redis-store
 
-Redis-backed implementation of [`@otp-service/core`](https://www.npmjs.com/package/@otp-service/core) **`ChallengeStore`** for OTP challenge records (create, get, update, delete).
+Redis-backed implementation of [`@otp-service/core`](https://www.npmjs.com/package/@otp-service/core) **`ChallengeStore`** for OTP challenge records (create, take an attempt, delete) and for the send limit.
 
 **ESM only** · **Node.js ≥ 22** · **License:** MIT
 
@@ -10,7 +10,7 @@ Redis-backed implementation of [`@otp-service/core`](https://www.npmjs.com/packa
 npm install @otp-service/redis-store @otp-service/core
 ```
 
-Bring your own **Redis client** that matches the small **`RedisStoreClient`** interface (string get/set/del with optional TTL on set).
+Needs **Redis 6.0 or later**, with the `EVAL` command allowed. Bring your own **Redis client** that matches the small **`RedisStoreClient`** interface (`del` and `eval`).
 
 ## Usage
 
@@ -31,7 +31,18 @@ const otpService = createOtpService({
 });
 ```
 
-Implement **`RedisStoreClient`** for **`ioredis`**, **`node-redis`**, or any client that can implement **`get`**, **`set`** (with expiration), and **`del`**.
+A **`node-redis`** client (v4 or later) fits as is. For **`ioredis`**, pass a wrapper:
+
+```ts
+const client: RedisStoreClient = {
+  del: (key) => redis.del(key),
+  eval: (script, { arguments: args, keys }) => redis.eval(script, keys.length, ...keys, ...args)
+};
+```
+
+`eval` must send the script to Redis. Do not replace it with a separate read and write: the limits need one atomic step.
+
+The store uses the keys `<keyPrefix>:*` for challenges and `<keyPrefix>-sends:*` for the send limit. If you use a Redis ACL, allow both. All keys expire.
 
 ## Exports
 

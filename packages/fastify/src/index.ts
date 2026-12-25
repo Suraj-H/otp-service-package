@@ -23,6 +23,10 @@ export function createGenerateChallengeHandler(
   return async (request, reply) => {
     const input = (options.mapBody ?? mapGenerateChallengeBody)(request.body);
     const result = await options.otpService.generateChallenge(input);
+    if (result.status === "SEND_LIMIT_EXCEEDED") {
+      return reply.status(429).header("retry-after", String(result.retryAfterSeconds)).send(result);
+    }
+
     return reply.status(201).send(result);
   };
 }

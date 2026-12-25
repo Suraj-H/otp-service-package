@@ -28,7 +28,7 @@ app.post("/otp/verify", createVerifyChallengeHandler({ otpService }));
 
 ### Request bodies
 
-- **POST generate** — `{ "channel": "email" | "sms", "purpose": string, "recipient": string }` → **201** with challenge metadata.
+- **POST generate** — `{ "channel": "email" | "sms", "purpose": string, "recipient": string }` → **201** with challenge metadata, or **429** with a `Retry-After` header when the recipient reached the send limit.
 - **POST verify** — `{ "challengeId": string, "otp": string }` → **200** / **400** / **410** / **429** depending on outcome.
 
 Optional **`mapBody`** in handler options adapts your API shape to these inputs.

@@ -9,9 +9,9 @@
     "@otp-service/core": "workspace:*",
     "@otp-service/fastify": "workspace:*",
     "@otp-service/testkit": "workspace:*",
-    "fastify": "^5.3.3"
+    "fastify": "^5.12.10"
   },
   "devDependencies": {
-    "tsx": "^4.20.6"
+    "tsx": "^4.23.16"
   }
 }
