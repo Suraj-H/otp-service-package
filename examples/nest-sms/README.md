@@ -15,4 +15,10 @@ Verification:
 pnpm exec vitest run tests/integration/core-nest.test.ts
 ```
 
+## Routes
+
+- `POST /otp/generate`
+- `POST /otp/verify`
+- `GET /me`: the recipient of the session. `onVerified` starts the session with the recipient that the library verified
+
 The example uses the testkit in-memory store and recording delivery so the flow is easy to inspect locally.

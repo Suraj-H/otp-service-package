@@ -6,6 +6,7 @@ import {
   Inject,
   Module,
   Post,
+  Req,
   Res,
   UnprocessableEntityException,
   type Type,
@@ -17,16 +18,34 @@ import type {
   GenerateChallengeInput,
   GenerateChallengeResult,
   OtpService,
+  VerifiedChallenge,
   VerifyChallengeInput,
   VerifyChallengeResult
 } from "@otp-service/core";
 
 export const OTP_SERVICE_TOKEN = Symbol("OTP_SERVICE_TOKEN");
 
-export interface CreateNestOtpModuleOptions {
-  otpService: OtpService;
+export interface CreateOtpControllerOptions {
+  /**
+   * Runs after a correct code and before the 200 response. Log the user in here, for `verified.recipient`.
+   * Check `verified.purpose` first. Do not use a recipient or purpose from the request: the client controls it.
+   *
+   * It can set headers and cookies, but it must not send the response. If you need your own response body,
+   * call `otpService.verifyChallenge` in your own controller. If it throws, the code stays used.
+   */
+  onVerified(verified: VerifiedChallenge, request: unknown, response: NestOtpResponse): Promise<void> | void;
+  /** Default: `otp`. */
   pathPrefix?: string;
 }
+
+export interface CreateNestOtpModuleOptions extends CreateOtpControllerOptions {
+  otpService: OtpService;
+}
+
+/** The HTTP body of the verify route. Only the server gets the verified recipient and purpose. */
+export type VerifyChallengeResponseBody =
+  | Exclude<VerifyChallengeResult, VerifiedChallenge>
+  | Pick<VerifiedChallenge, "challengeId" | "status">;
 
 /** The part of the HTTP response that the controller uses. Express and Fastify responses both have it. */
 export interface NestOtpResponse {
@@ -36,13 +55,13 @@ export interface NestOtpResponse {
 
 export interface NestOtpController {
   generateChallenge(body: unknown, response: NestOtpResponse): Promise<GenerateChallengeResult>;
-  verifyChallenge(body: unknown, response: NestOtpResponse): Promise<VerifyChallengeResult>;
+  verifyChallenge(body: unknown, response: NestOtpResponse, request: unknown): Promise<VerifyChallengeResponseBody>;
 }
 
 export type NestOtpControllerClass = Type<NestOtpController>;
 
 export function createNestOtpModule(options: CreateNestOtpModuleOptions): DynamicModule {
-  const controller = createOtpController(options.pathPrefix ?? "otp");
+  const controller = createOtpController(options);
   const provider: Provider = {
     provide: OTP_SERVICE_TOKEN,
     useValue: options.otpService
@@ -63,8 +82,13 @@ export function createNestOtpModule(options: CreateNestOtpModuleOptions): Dynami
   };
 }
 
-export function createOtpController(pathPrefix = "otp"): NestOtpControllerClass {
-  @Controller(pathPrefix)
+export function createOtpController(options: CreateOtpControllerOptions): NestOtpControllerClass {
+  // For JavaScript apps: fail at startup, not after a user typed a correct code.
+  if (typeof options.onVerified !== "function") {
+    throw new TypeError("onVerified must be a function.");
+  }
+
+  @Controller(options.pathPrefix ?? "otp")
   class OtpController implements NestOtpController {
     constructor(@Inject(OTP_SERVICE_TOKEN) public readonly otpService: OtpService) {}
 
@@ -88,12 +112,19 @@ export function createOtpController(pathPrefix = "otp"): NestOtpControllerClass 
     @Post("verify")
     async verifyChallenge(
       @Body() body: unknown,
-      @Res({ passthrough: true }) response: NestOtpResponse
-    ): Promise<VerifyChallengeResult> {
+      @Res({ passthrough: true }) response: NestOtpResponse,
+      @Req() request: unknown
+    ): Promise<VerifyChallengeResponseBody> {
       const input = mapVerifyChallengeBody(body);
       const result = await this.otpService.verifyChallenge(input);
-      // Without this, Nest answers every POST with 201, also for a wrong OTP.
-      response.status(statusCodeForVerifyResult(result));
+      // Without a status here, Nest answers every POST with 201, also for a wrong OTP.
+      if (result.status === "VERIFIED") {
+        await options.onVerified(result, request, response);
+        response.status(200);
+        return { challengeId: result.challengeId, status: result.status };
+      }
+
+      response.status(statusCodeForFailure(result));
       return result;
     }
   }
@@ -176,10 +207,8 @@ function requireChannel(value: unknown): GenerateChallengeInput["channel"] {
   });
 }
 
-function statusCodeForVerifyResult(result: VerifyChallengeResult): number {
+function statusCodeForFailure(result: Exclude<VerifyChallengeResult, VerifiedChallenge>): number {
   switch (result.status) {
-    case "VERIFIED":
-      return 200;
     case "INVALID":
       return 400;
     case "EXPIRED":

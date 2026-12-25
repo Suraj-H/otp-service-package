@@ -19,6 +19,7 @@ pnpm exec vitest run tests/integration/starter-express.test.ts
 
 - `POST /otp/generate`
 - `POST /otp/verify`
+- `GET /me`: the recipient of the session. `onVerified` starts the session with the recipient that the library verified
 - `GET /otp/debug/deliveries`
 
 The example uses in-memory test doubles for Redis and Twilio so the flow is easy to inspect locally without external infrastructure.

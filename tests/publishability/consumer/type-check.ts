@@ -1,6 +1,12 @@
-import { OtpDeliveryError, createOtpService, hmacOtpSigner, type OtpPolicy } from "@otp-service/core";
-import { createGenerateChallengeHandler as createExpressGenerateHandler } from "@otp-service/express";
-import { createGenerateChallengeHandler as createFastifyGenerateHandler } from "@otp-service/fastify";
+import { OtpDeliveryError, createOtpService, hmacOtpSigner, type OtpPolicy, type VerifiedChallenge } from "@otp-service/core";
+import {
+  createGenerateChallengeHandler as createExpressGenerateHandler,
+  createVerifyChallengeHandler as createExpressVerifyHandler
+} from "@otp-service/express";
+import {
+  createGenerateChallengeHandler as createFastifyGenerateHandler,
+  createVerifyChallengeHandler as createFastifyVerifyHandler
+} from "@otp-service/fastify";
 import { OTP_SERVICE_TOKEN, createNestOtpModule } from "@otp-service/nest";
 import { createResendEmailProvider } from "@otp-service/provider-email-resend";
 import { createTwilioSmsProvider } from "@otp-service/provider-sms-twilio";
@@ -31,7 +37,12 @@ const otpService = createOtpService({
 
 createExpressGenerateHandler({ otpService });
 createFastifyGenerateHandler({ otpService });
-createNestOtpModule({ otpService });
+const onVerified = ({ purpose, recipient }: VerifiedChallenge): void => {
+  void [purpose, recipient];
+};
+createExpressVerifyHandler({ onVerified, otpService });
+createFastifyVerifyHandler({ onVerified, otpService });
+createNestOtpModule({ onVerified, otpService });
 
 const redisClient: RedisStoreClient = {
   del: () => Promise.resolve(1),

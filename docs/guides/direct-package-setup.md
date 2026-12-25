@@ -54,6 +54,8 @@ const otpService = createOtpService({
 });
 ```
 
+After `verifyChallenge` returns `VERIFIED`, use the `recipient` and `purpose` from the result, not from the request. See [Who was verified](security.md#who-was-verified).
+
 ## Why This Path Exists
 
 The library is intentionally modular. The starter package helps teams move quickly, but it is not the only valid adoption shape.
