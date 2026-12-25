@@ -26,7 +26,7 @@ import { createNestOtpModule } from "@otp-service/nest";
 export class AppModule {}
 ```
 
-The module adds **`POST /otp/generate`** (**201**, or **429** with a `Retry-After` header when the recipient reached the send limit) and **`POST /otp/verify`** (**200** / **400** / **410** / **429** depending on the outcome). Malformed bodies give **422**.
+The module adds **`POST /otp/generate`** (**201**, or **429** with a `Retry-After` header when the recipient reached the send limit) and **`POST /otp/verify`** (**200** / **400** / **410** / **429** depending on the outcome). A missing or invalid field gives **422**. Nest rejects broken JSON with **400**.
 
 For tests or advanced wiring you can also use **`createOtpController(pathPrefix)`** and **`OTP_SERVICE_TOKEN`**; see **`CreateNestOtpModuleOptions`** in **`dist/index.d.ts`**.
 

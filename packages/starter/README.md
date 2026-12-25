@@ -16,6 +16,8 @@ npm install @otp-service/starter @otp-service/express express
 
 Starter already depends on **`@otp-service/core`**, **`redis-store`**, and both provider packages; npm will install them as transitive dependencies.
 
+Needs **Redis 6.0 or later**, with the `EVAL` command allowed. A `node-redis` client (v4 or later) fits as is. For `ioredis`, use the wrapper in the [`@otp-service/redis-store`](https://www.npmjs.com/package/@otp-service/redis-store) README.
+
 ## When to use
 
 - You want **Redis** for challenge state and a **supported** email/SMS provider with minimal wiring.
@@ -40,7 +42,9 @@ const otpService = createTwilioSmsOtpService({
     accountSid: process.env.TWILIO_ACCOUNT_SID!,
     authToken: process.env.TWILIO_AUTH_TOKEN!,
     from: process.env.TWILIO_FROM!,
-    httpClient: { post: (url, i) => fetch(url, { method: "POST", headers: i.headers, body: i.body }).then(...) }
+    httpClient: {
+      post: (url, input) => fetch(url, { method: "POST", headers: input.headers, body: input.body })
+    }
   }
 });
 
