@@ -1,6 +1,6 @@
 {
   "name": "@otp-service/nest",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "type": "module",
   "description": "Nest module and controller helpers for OTP flows.",
   "license": "MIT",
