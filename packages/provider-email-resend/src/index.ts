@@ -20,7 +20,9 @@ export interface CreateResendEmailProviderOptions {
   apiKey: string;
   from: string;
   httpClient: ResendHttpClient;
+  /** Do not put `purpose` or `recipient` in the subject or text, unless your server sets or checks the value. */
   subjectFormatter?: (request: DeliveryRequest) => string;
+  /** See `subjectFormatter`. */
   textFormatter?: (request: DeliveryRequest) => string;
 }
 
@@ -164,13 +166,14 @@ function buildEmailsUrl(options: CreateResendEmailProviderOptions): string {
   return `${baseUrl}/emails`;
 }
 
+/**
+ * The default texts use only values that the server makes. `purpose` and `recipient` can come from the client.
+ */
 function formatSubject(
   options: CreateResendEmailProviderOptions,
   request: DeliveryRequest
 ): string {
-  const formatter =
-    options.subjectFormatter ??
-    ((deliveryRequest: DeliveryRequest) => `${deliveryRequest.purpose} OTP`);
+  const formatter = options.subjectFormatter ?? (() => "Your OTP");
 
   return formatter(request);
 }
@@ -182,7 +185,7 @@ function formatText(
   const formatter =
     options.textFormatter ??
     ((deliveryRequest: DeliveryRequest) =>
-      `Your ${deliveryRequest.purpose} OTP is ${deliveryRequest.otp}. It expires at ${deliveryRequest.expiresAt.toISOString()}.`);
+      `Your OTP is ${deliveryRequest.otp}. It expires at ${deliveryRequest.expiresAt.toISOString()}.`);
 
   return formatter(request);
 }

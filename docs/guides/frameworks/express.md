@@ -14,7 +14,7 @@ Generate responses map to:
 
 - `CHALLENGE_CREATED` -> `201`
 - `SEND_LIMIT_EXCEEDED` -> `429` with a `Retry-After` header
-- validation errors -> `422`
+- validation errors, and a recipient or channel that the provider refuses -> `422`
 
 Verify responses map to:
 

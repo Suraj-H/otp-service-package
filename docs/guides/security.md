@@ -34,6 +34,23 @@ The signer secret should come from your existing secret-management mechanism:
 
 Do not hardcode signer secrets in source, examples outside local development, or test fixtures that mimic production config.
 
+## Message Text
+
+`purpose` and `recipient` often come from the client. The default SMS and email texts do not contain them.
+
+If you write a `messageFormatter`, `subjectFormatter` or `textFormatter`, do not put these values in the message. To write a different text for each purpose, select it from a fixed list on your server:
+
+```ts
+const texts = new Map([
+  ["LOGIN", "Your login code is"],
+  ["RESET", "Your password reset code is"]
+]);
+
+const messageFormatter = (request: DeliveryRequest) => `${texts.get(request.purpose) ?? "Your code is"} ${request.otp}.`;
+```
+
+If you put the text in HTML, escape every value that is not from your server.
+
 ## Logging
 
 Do not log:
@@ -50,7 +67,8 @@ Redis is the short-lived source of truth for challenge state in v1. Redis 6.0 or
 
 Recommended practice:
 
-- use a dedicated key prefix per OTP purpose or service area
+- use one key prefix, and one OTP service, for all OTP purposes of an app. The send limit is counted for each key prefix, so with 3 prefixes one recipient can get 3 times the codes
+- `VERIFIED` does not say which user or purpose it is for. When you generate a challenge, save its `challengeId` with the user and the purpose on your server, and check both when you verify
 - keep TTL short unless your product requirement says otherwise
 - avoid reusing OTP Redis namespaces across unrelated apps
 

@@ -14,6 +14,7 @@ export interface RedisStoreClient {
 export interface CreateRedisChallengeStoreOptions {
   client: RedisStoreClient;
   clock?: () => Date;
+  /** Use one prefix for all OTP purposes of an app: the send limit is counted for each prefix. */
   keyPrefix?: string;
 }
 

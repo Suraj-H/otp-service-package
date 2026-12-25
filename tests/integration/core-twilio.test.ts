@@ -38,7 +38,7 @@ describe("core + twilio provider integration", () => {
     });
 
     expect(result.status).toBe("CHALLENGE_CREATED");
-    expect(httpClient.requests[0]?.body).toContain("Body=Your+LOGIN+OTP+is+123456.");
+    expect(httpClient.requests[0]?.body).toContain("Body=Your+OTP+is+123456.");
   });
 });
 

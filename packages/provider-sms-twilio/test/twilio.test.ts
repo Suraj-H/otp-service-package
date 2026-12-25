@@ -22,7 +22,7 @@ describe("@otp-service/provider-sms-twilio", () => {
 
     expect(client.requests).toEqual([
       {
-        body: "Body=Your+LOGIN+OTP+is+123456.+It+expires+at+2026-04-04T10%3A10%3A00.000Z.&From=%2B15550000000&To=%2B15551234567",
+        body: "Body=Your+OTP+is+123456.+It+expires+at+2026-04-04T10%3A10%3A00.000Z.&From=%2B15550000000&To=%2B15551234567",
         headers: {
           authorization: "Basic QUMxMjM6YXV0aC10b2tlbg==",
           "content-type": "application/x-www-form-urlencoded"
