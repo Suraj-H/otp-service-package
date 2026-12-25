@@ -1,6 +1,6 @@
 {
   "name": "@otp-service/provider-sms-twilio",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "type": "module",
   "description": "Twilio SMS delivery adapter for OTP challenges.",
   "license": "MIT",
