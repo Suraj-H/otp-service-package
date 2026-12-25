@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import process from "node:process";
 
 export type OtpChannel = "email" | "sms";
 
@@ -54,10 +55,15 @@ export interface DeliveryRequest {
   recipient: string;
 }
 
+/**
+ * Sends the OTP. If it is certain that no message was sent, throw an `OtpDeliveryError` with
+ * `DEFINITIVE_FAILURE`. Every other error means that the user can still get the code.
+ */
 export interface OtpDelivery {
   sendChallenge(request: DeliveryRequest): Promise<void>;
 }
 
+/** `DEFINITIVE_FAILURE`: certainly not sent. `OUTCOME_UNKNOWN`: the user can still get the message. */
 export type OtpDeliveryOutcome = "DEFINITIVE_FAILURE" | "OUTCOME_UNKNOWN";
 
 export class OtpDeliveryError extends Error {
@@ -65,6 +71,7 @@ export class OtpDeliveryError extends Error {
   override readonly cause?: unknown;
   readonly deliveryOutcome: OtpDeliveryOutcome;
   readonly provider: string;
+  /** The same request can succeed later. After `OUTCOME_UNKNOWN`, the user can then get two messages. */
   readonly retryable: boolean;
 
   constructor(input: {
@@ -85,6 +92,27 @@ export class OtpDeliveryError extends Error {
   }
 }
 
+/** Errors from before there is a connection, so the provider got no request. */
+const NOT_CONNECTED_CODES = new Set<unknown>(["EAI_AGAIN", "ECONNREFUSED", "ENOTFOUND", "UND_ERR_CONNECT_TIMEOUT"]);
+
+/**
+ * For delivery adapters: what one failed HTTP request to a provider means for the message.
+ * Pass the status of the answer, or the error if there was no answer.
+ *
+ * Only a refusal is a definitive failure: a 4xx status, or no connection. A 5xx, 408 or 409 can also
+ * come after the provider accepted the message. See docs/guides/delivery-failures.md.
+ */
+export function deliveryOutcomeOf(failure: { error: unknown } | { status: number }): OtpDeliveryOutcome {
+  const refused =
+    "status" in failure
+      ? failure.status >= 400 && failure.status < 500 && failure.status !== 408 && failure.status !== 409
+      : // `fetch` puts the network error in `cause`. Other clients throw it as is.
+        [failure.error, readProperty(failure.error, "cause")].some((error) =>
+          NOT_CONNECTED_CODES.has(readProperty(error, "code"))
+        );
+  return refused ? "DEFINITIVE_FAILURE" : "OUTCOME_UNKNOWN";
+}
+
 export interface OtpSigner {
   hash(otp: string): string;
   verify(otp: string, otpHash: string): boolean;
@@ -102,6 +130,12 @@ export interface CreateOtpServiceOptions {
   challengeIdGenerator?: () => string;
   clock?: () => Date;
   delivery: OtpDelivery;
+  /**
+   * Called when a send failed but the user can still get the code. The caller of `generateChallenge`
+   * gets a normal result then, so log the error here. Default: a Node.js process warning.
+   * Do not log `error.cause` without a check: it can contain the answer of the provider.
+   */
+  onDeliveryUnknown?: (error: unknown, challengeId: string) => void | Promise<void>;
   otpGenerator?: (length: number) => string;
   policy: OtpPolicy;
   signer: OtpSigner;
@@ -142,6 +176,10 @@ export type VerifyChallengeResult =
   | { challengeId: string; status: "ATTEMPTS_EXCEEDED" };
 
 export interface OtpService {
+  /**
+   * `CHALLENGE_CREATED` means that the user can have the code, not that it arrived. If the message was
+   * certainly not sent, this throws the error of the delivery adapter and stores nothing.
+   */
   generateChallenge(input: GenerateChallengeInput): Promise<GenerateChallengeResult>;
   verifyChallenge(input: VerifyChallengeInput): Promise<VerifyChallengeResult>;
 }
@@ -192,11 +230,14 @@ export function createOtpService(options: CreateOtpServiceOptions): OtpService {
           recipient: input.recipient
         });
       } catch (error) {
-        if (error instanceof OtpDeliveryError && error.deliveryOutcome === "DEFINITIVE_FAILURE") {
+        // Not `instanceof`: an app can have two copies of core.
+        if (readProperty(error, "deliveryOutcome") === "DEFINITIVE_FAILURE") {
           await options.store.delete(challengeId);
+          throw error;
         }
 
-        throw error;
+        // The code can still arrive. A throw would hide the only ID that can verify it.
+        reportUnknownDelivery(options.onDeliveryUnknown, error, challengeId);
       }
 
       return {
@@ -295,6 +336,35 @@ export function hmacOtpSigner(input: { secret: string }): OtpSigner {
       return timingSafeEqual(actual, expected);
     }
   };
+}
+
+/** Never throws and does not wait, so a broken log hook cannot stop the answer to the user. */
+function reportUnknownDelivery(
+  hook: CreateOtpServiceOptions["onDeliveryUnknown"],
+  error: unknown,
+  challengeId: string
+): void {
+  // Only fixed fields: the message of a custom error can contain the OTP or the recipient.
+  const warn = () => {
+    const source = [readProperty(error, "provider"), readProperty(error, "code")].filter(Boolean).join(" ");
+    process.emitWarning(
+      `OTP delivery failed (${source || "unknown error"}), but the user can still get the code. Set onDeliveryUnknown to log the error.`,
+      "OtpDeliveryWarning"
+    );
+  };
+
+  if (hook === undefined) {
+    warn();
+    return;
+  }
+
+  Promise.resolve()
+    .then(() => hook(error, challengeId))
+    .catch(warn);
+}
+
+function readProperty(value: unknown, key: string): unknown {
+  return typeof value === "object" && value !== null ? (value as Record<string, unknown>)[key] : undefined;
 }
 
 function defaultOtpGenerator(length: number): string {

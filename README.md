@@ -182,7 +182,8 @@ const otpService = createTwilioSmsOtpService({
         fetch(url, {
           body: input.body,
           headers: input.headers,
-          method: "POST"
+          method: "POST",
+          signal: AbortSignal.timeout(10_000)
         })
     }
   }
@@ -241,6 +242,7 @@ pnpm version-packages
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | Starter (Redis + provider + framework)    | [starter-quickstart.md](docs/guides/starter-quickstart.md)                                                                                  |
 | Assemble core + store + delivery yourself | [direct-package-setup.md](docs/guides/direct-package-setup.md)                                                                              |
+| Send failures, timeouts and retries       | [delivery-failures.md](docs/guides/delivery-failures.md)                                                                                    |
 | Security (secrets, hashing, storage)      | [security.md](docs/guides/security.md)                                                                                                      |
 | Invariants, proof and assumptions         | [invariants.md](docs/invariants.md)                                                                                                         |
 | Express / Fastify / Nest                  | [express.md](docs/guides/frameworks/express.md), [fastify.md](docs/guides/frameworks/fastify.md), [nest.md](docs/guides/frameworks/nest.md) |

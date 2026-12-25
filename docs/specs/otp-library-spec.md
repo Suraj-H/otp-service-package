@@ -176,6 +176,7 @@ Conventions:
 - domain functions should prefer verbs like `generateChallenge`, `sendChallenge`, `verifyChallenge`
 - public exports should be deliberate; avoid wildcard export sprawl
 - framework packages should wrap the core, not duplicate OTP logic
+- if a send fails but the user can still get the code, `generateChallenge` returns the challenge and reports the error to `onDeliveryUnknown`. It throws only if the message was certainly not sent (see [delivery-failures.md](../guides/delivery-failures.md))
 - logs and error objects must never expose plaintext OTP values
 
 ## Testing Strategy
