@@ -10,7 +10,7 @@ Redis-backed implementation of [`@otp-service/core`](https://www.npmjs.com/packa
 npm install @otp-service/redis-store @otp-service/core
 ```
 
-Needs **Redis 6.0 or later**, with the `EVAL` command allowed. Bring your own **Redis client** that matches the small **`RedisStoreClient`** interface (`del`, `eval`, and `set` with a TTL).
+Needs **Redis 6.0 or later**, with the `EVAL` command allowed. Bring your own **Redis client** that matches the small **`RedisStoreClient`** interface (`del` and `eval`).
 
 ## Usage
 
@@ -31,13 +31,12 @@ const otpService = createOtpService({
 });
 ```
 
-A **`node-redis`** client (v5 or later) fits as is. For **`ioredis`**, pass a wrapper:
+A **`node-redis`** client (v4 or later) fits as is. For **`ioredis`**, pass a wrapper:
 
 ```ts
 const client: RedisStoreClient = {
   del: (key) => redis.del(key),
-  eval: (script, { arguments: args, keys }) => redis.eval(script, keys.length, ...keys, ...args),
-  set: (key, value, { expiration }) => redis.set(key, value, "EX", expiration.value)
+  eval: (script, { arguments: args, keys }) => redis.eval(script, keys.length, ...keys, ...args)
 };
 ```
 

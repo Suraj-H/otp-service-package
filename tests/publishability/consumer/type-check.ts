@@ -35,8 +35,7 @@ createNestOtpModule({ otpService });
 
 const redisClient: RedisStoreClient = {
   del: () => Promise.resolve(1),
-  eval: () => Promise.resolve(null),
-  set: () => Promise.resolve("OK")
+  eval: () => Promise.resolve(null)
 };
 
 createRedisChallengeStore({ client: redisClient });

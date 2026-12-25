@@ -5,7 +5,7 @@ import type { ChallengeRecord } from "@otp-service/core";
 import { createRedisChallengeStore, type RedisStoreClient } from "../src/index.js";
 
 describe("@otp-service/redis-store", () => {
-  it("stores a serialized challenge with a Redis TTL derived from expiresAt", async () => {
+  it("stores a serialized challenge with the time until expiresAt", async () => {
     const client = new FakeRedisClient();
     const store = createRedisChallengeStore({
       client,
@@ -14,15 +14,9 @@ describe("@otp-service/redis-store", () => {
 
     await store.create(exampleRecord());
 
-    expect(client.lastSet).toEqual({
-      key: "otp:challenge:challenge-123",
-      options: {
-        expiration: {
-          type: "EX",
-          value: 600
-        }
-      },
-      value: JSON.stringify({
+    expect(client.lastCall).toEqual({
+      keys: ["otp:challenge:challenge-123"],
+      arguments: [JSON.stringify({
         attemptsRemaining: 3,
         channel: "sms",
         challengeId: "challenge-123",
@@ -31,7 +25,7 @@ describe("@otp-service/redis-store", () => {
         otpHash: "hashed-otp",
         purpose: "LOGIN",
         recipient: "+15551234567"
-      })
+      }), "600000"]
     });
   });
 
@@ -77,27 +71,18 @@ describe("@otp-service/redis-store", () => {
   });
 });
 
-/** Covers only serialization. tests/integration/core-redis.test.ts runs the script on a real Redis. */
+/** Covers only serialization. tests/integration/core-redis.test.ts runs the scripts on a real Redis. */
 class FakeRedisClient implements RedisStoreClient {
   readonly data = new Map<string, string>();
-  lastSet: { key: string; options: { expiration: { type: "EX"; value: number } }; value: string } | null = null;
+  lastCall: { arguments: string[]; keys: string[] } | null = null;
 
   del(key: string): Promise<number> {
     return Promise.resolve(this.data.delete(key) ? 1 : 0);
   }
 
-  eval(_script: string, options: { keys: string[] }): Promise<unknown> {
+  eval(_script: string, options: { arguments: string[]; keys: string[] }): Promise<unknown> {
+    this.lastCall = options;
     return Promise.resolve(this.data.get(options.keys[0] ?? "") ?? null);
-  }
-
-  set(
-    key: string,
-    value: string,
-    options: { expiration: { type: "EX"; value: number } }
-  ): Promise<unknown> {
-    this.data.set(key, value);
-    this.lastSet = { key, options, value };
-    return Promise.resolve("OK");
   }
 }
 
