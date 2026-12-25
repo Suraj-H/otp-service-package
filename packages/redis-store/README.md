@@ -15,6 +15,7 @@ Needs **Redis 6.0 or later**, with the `EVAL` command allowed. Bring your own **
 ## Usage
 
 ```ts
+import { createOtpService } from "@otp-service/core";
 import { createRedisChallengeStore } from "@otp-service/redis-store";
 
 const store = createRedisChallengeStore({
@@ -34,6 +35,8 @@ const otpService = createOtpService({
 A **`node-redis`** client (v4 or later) fits as is. For **`ioredis`**, pass a wrapper:
 
 ```ts
+import type { RedisStoreClient } from "@otp-service/redis-store";
+
 const client: RedisStoreClient = {
   del: (key) => redis.del(key),
   eval: (script, { arguments: args, keys }) => redis.eval(script, keys.length, ...keys, ...args)

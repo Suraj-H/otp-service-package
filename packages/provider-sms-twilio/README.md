@@ -44,7 +44,7 @@ The recipient must be an E.164 number, for example `+15551234567`: a `+`, the co
 ## Security
 
 - Keep **`authToken`** server-side only.
-- Prefer Twilio-segmented secrets and least-privilege API keys where available.
+- The adapter signs in with the account SID and the auth token. It does not support Twilio API keys.
 
 ## Related packages
 

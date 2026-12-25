@@ -12,26 +12,23 @@ npm install @otp-service/core
 
 ## When to use this package
 
-Use `**@otp-service/core**` when you want full control over storage, delivery, signing, and OTP generation. Pair it with:
+Use **`@otp-service/core`** when you want full control over storage, delivery, signing, and OTP generation. Pair it with:
 
-- `[@otp-service/redis-store](https://www.npmjs.com/package/@otp-service/redis-store)` for Redis persistence
-- `[@otp-service/provider-email-resend](https://www.npmjs.com/package/@otp-service/provider-email-resend)` or `[@otp-service/provider-sms-twilio](https://www.npmjs.com/package/@otp-service/provider-sms-twilio)` for delivery
-- `[@otp-service/express](https://www.npmjs.com/package/@otp-service/express)`, `[@otp-service/fastify](https://www.npmjs.com/package/@otp-service/fastify)`, or `[@otp-service/nest](https://www.npmjs.com/package/@otp-service/nest)` for HTTP routes
+- [`@otp-service/redis-store`](https://www.npmjs.com/package/@otp-service/redis-store) for Redis persistence
+- [`@otp-service/provider-email-resend`](https://www.npmjs.com/package/@otp-service/provider-email-resend) or [`@otp-service/provider-sms-twilio`](https://www.npmjs.com/package/@otp-service/provider-sms-twilio) for delivery
+- [`@otp-service/express`](https://www.npmjs.com/package/@otp-service/express), [`@otp-service/fastify`](https://www.npmjs.com/package/@otp-service/fastify), or [`@otp-service/nest`](https://www.npmjs.com/package/@otp-service/nest) for HTTP routes
 
-For a pre-wired Redis + provider path, see `[@otp-service/starter](https://www.npmjs.com/package/@otp-service/starter)`.
+For a pre-wired Redis + provider path, see [`@otp-service/starter`](https://www.npmjs.com/package/@otp-service/starter).
 
 ## Minimal usage
 
-You must supply a `**ChallengeStore**`, `**OtpDelivery**`, `**OtpSigner**`, and `**OtpPolicy**`. The service exposes `**generateChallenge**` and `**verifyChallenge**`.
+You must supply a **`ChallengeStore`**, **`OtpDelivery`**, **`OtpSigner`**, and **`OtpPolicy`**. The service exposes **`generateChallenge`** and **`verifyChallenge`**.
 
 ```ts
 import { createOtpService, hmacOtpSigner } from "@otp-service/core";
 
 const otpService = createOtpService({
   delivery: myDelivery,
-  otpGenerator: (length) => {
-    /* return numeric string of length */
-  },
   policy: {
     maxVerifyAttempts: 3,
     otpLength: 6,
