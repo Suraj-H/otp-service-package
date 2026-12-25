@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import * as fc from "fast-check";
 import { expect, it } from "vitest";
 
@@ -91,45 +93,49 @@ export function testChallengeStoreContract(nextStore: () => ChallengeStore): voi
 
   it("allows at most maxSends in any window of real time, and returns the exact wait", async () => {
     const windowMilliseconds = 60;
+    const anyCase = fc.record({
+      delays: fc.array(fc.integer({ max: 50, min: 0 }), { maxLength: 12, minLength: 4 }),
+      maxSends: fc.integer({ max: 3, min: 1 })
+    });
+    const checkCase = async ({ delays, maxSends }: { delays: number[]; maxSends: number }) => {
+      const key = randomUUID();
+      const sends: Array<{ after: number; before: number }> = [];
+      let wait = 0;
+      for (const delay of delays) {
+        await sleep(delay);
+        const before = Date.now();
+        wait = await nextStore().takeSend(key, maxSends, windowMilliseconds);
+        const after = Date.now();
 
-    await fc.assert(
-      fc.asyncProperty(
-        fc.uuid(),
-        fc.integer({ max: 3, min: 1 }),
-        fc.array(fc.integer({ max: 50, min: 0 }), { maxLength: 12, minLength: 4 }),
-        async (key, maxSends, delays) => {
-          const sends: Array<{ after: number; before: number }> = [];
-          let wait = 0;
-          for (const delay of delays) {
-            await sleep(delay);
-            const before = Date.now();
-            wait = await nextStore().takeSend(key, maxSends, windowMilliseconds);
-            const after = Date.now();
-
-            // The store reads its clock between `before` and `after`, so the end of the window has bounds.
-            const first = sends.at(-maxSends);
-            if (wait === 0) {
-              if (sends.length >= maxSends && first) {
-                expect(after - first.before).toBeGreaterThanOrEqual(windowMilliseconds);
-              }
-              sends.push({ after, before });
-            } else {
-              expect(sends.length).toBeGreaterThanOrEqual(maxSends);
-              expect(wait).toBeGreaterThanOrEqual(Number(first?.before) + windowMilliseconds - after);
-              expect(wait).toBeLessThanOrEqual(Number(first?.after) + windowMilliseconds - before);
-            }
+        // The store reads its clock between `before` and `after`, so the end of the window has bounds.
+        const first = sends.at(-maxSends);
+        if (wait === 0) {
+          if (sends.length >= maxSends && first) {
+            expect(after - first.before).toBeGreaterThanOrEqual(windowMilliseconds);
           }
-
-          if (wait > 0) {
-            // One extra millisecond, because a timer can fire early by a part of a millisecond.
-            await sleep(wait + 1);
-            await expect(nextStore().takeSend(key, maxSends, windowMilliseconds)).resolves.toBe(0);
-          }
+          sends.push({ after, before });
+        } else {
+          expect(sends.length).toBeGreaterThanOrEqual(maxSends);
+          expect(wait).toBeGreaterThanOrEqual(Number(first?.before) + windowMilliseconds - after);
+          expect(wait).toBeLessThanOrEqual(Number(first?.after) + windowMilliseconds - before);
         }
-      ),
-      { numRuns: 25 }
+      }
+
+      if (wait > 0) {
+        // One extra millisecond, because a timer can fire early by a part of a millisecond.
+        await sleep(wait + 1);
+        await expect(nextStore().takeSend(key, maxSends, windowMilliseconds)).resolves.toBe(0);
+      }
+    };
+
+    // The cases only wait, so they run at the same time.
+    await fc.assert(
+      fc.asyncProperty(fc.array(anyCase, { maxLength: 25, minLength: 25 }), async (cases) => {
+        await Promise.all(cases.map(checkCase));
+      }),
+      { numRuns: 2 }
     );
-  }, 30_000);
+  });
 }
 
 function sleep(milliseconds: number): Promise<void> {

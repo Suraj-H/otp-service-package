@@ -3,12 +3,6 @@ import { rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 
-const mode = process.argv[2];
-
-if (mode !== "runtime" && mode !== "types") {
-  throw new Error('Usage: node scripts/run-publishability-consumer.mjs <runtime|types>');
-}
-
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const workspaceDir = path.resolve(scriptDir, "..");
 const consumerDir = path.join(workspaceDir, "tests/publishability/consumer");
@@ -21,17 +15,8 @@ runCommand("npm", ["install", "--no-package-lock"], {
   env: createNpmEnv()
 });
 
-if (mode === "runtime") {
-  runCommand("node", ["runtime-check.mjs"], {
-    cwd: consumerDir,
-    env: process.env
-  });
-} else {
-  runCommand("npm", ["exec", "--", "tsc", "-p", "tsconfig.json", "--noEmit"], {
-    cwd: consumerDir,
-    env: createNpmEnv()
-  });
-}
+runCommand("node", ["runtime-check.mjs"], { cwd: consumerDir, env: process.env });
+runCommand("node_modules/.bin/tsc", ["-p", "tsconfig.json", "--noEmit"], { cwd: consumerDir, env: process.env });
 
 function createNpmEnv() {
   const env = { ...process.env };

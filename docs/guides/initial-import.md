@@ -47,7 +47,6 @@ git add \
   tests/ \
   tooling/ \
   tsconfig.base.json \
-  tsconfig.eslint.json \
   tsconfig.json \
   tsconfig.package.json \
   tsconfig.test.json \
@@ -85,7 +84,7 @@ git push -u origin main
 ## 6. After `main` exists
 
 - Run **`pnpm sync-repo-url`** so `repository` / `bugs` / `homepage` match `origin`.
-- Add GitHub secret **`NPM_TOKEN`** before relying on [release workflow](../../.github/workflows/release.yml).
+- Link the packages for npm trusted publishing before the first automatic release. See [publishing.md](../publishing.md).
 - Prefer **branch protection** requiring the CI check on `main`.
 
 Future work: follow [phase-pr-playbook.md](phase-pr-playbook.md) for phase-sized branches and PRs.

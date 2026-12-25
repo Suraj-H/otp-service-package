@@ -13,7 +13,7 @@ packages/<package-name>/
   README.md
   package.json
   tsconfig.json
-  tsup.config.ts
+  tsconfig.build.json
   src/
     index.ts
   test/
@@ -51,7 +51,7 @@ Published packages must include `repository`, `bugs`, and `homepage` (copy shape
     "access": "public"
   },
   "scripts": {
-    "build": "tsup --config tsup.config.ts",
+    "build": "tsc -b --force tsconfig.build.json",
     "clean": "rm -rf dist",
     "lint": "eslint src test --ext .ts",
     "test": "vitest run",
@@ -70,12 +70,15 @@ Published packages must include `repository`, `bugs`, and `homepage` (copy shape
 }
 ```
 
-## `tsup.config.ts` Template
+## `tsconfig.build.json` Template
 
-```ts
-import { createPackageBuildConfig } from "../../tooling/tsup.base";
+List each `@otp-service/*` dependency under `references`, so that it is built first.
 
-export default createPackageBuildConfig();
+```json
+{
+  "extends": "../../tooling/tsconfig.build.json",
+  "references": [{ "path": "../core/tsconfig.build.json" }]
+}
 ```
 
 ## Package Rules

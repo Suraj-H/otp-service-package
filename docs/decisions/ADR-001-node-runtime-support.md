@@ -10,7 +10,7 @@ Accepted
 
 ## Context
 
-Published libraries should declare a clear, LTS-aligned Node floor. Builds use `tsup` with `target: "node22"` and `engines.node` is `>=22.0.0` across packages.
+Published libraries should declare a clear, LTS-aligned Node floor. Builds use `tsc` with `target: "ES2022"` and `engines.node` is `>=22.0.0` across packages.
 
 ## Decision
 
