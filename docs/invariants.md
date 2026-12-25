@@ -17,7 +17,7 @@ Version 0.1 read the record, compared, and then wrote the result. Two parallel c
 | 3 | A removed challenge never comes back. | **Proved**, checked, tested with Redis |
 | 4 | A correct OTP that got an attempt gives `VERIFIED` (one time), unless the challenge expires. | Checked |
 | 5 | Without parallel calls, results are equal to a simple reference model. | Tested |
-| 6 | An attempt does not change the expiry time. | Tested with Redis |
+| 6 | Every Redis key has an expiry, and an attempt does not change it. | Tested with Redis |
 | 7 | The store returns `purpose` and `recipient` unchanged for any string. | Tested with Redis |
 | 8 | A Redis record that cannot be counted is an error, not a free attempt. | Tested with Redis |
 

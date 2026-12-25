@@ -85,7 +85,7 @@ describe("@otp-service/starter", () => {
     });
 
     expect(challenge.expiresAt).toEqual(new Date("2026-04-04T10:02:00.000Z"));
-    expect(redis.lastExpirationSeconds).toBe(120);
+    expect(redis.lastExpirationMilliseconds).toBe(120_000);
     expect(resend.lastPayload).toMatchObject({
       from: "no-reply@example.com",
       subject: "RESET_PASSWORD OTP",
@@ -114,7 +114,7 @@ describe("@otp-service/starter", () => {
 });
 
 class MemoryRedisClient {
-  lastExpirationSeconds: number | null = null;
+  lastExpirationMilliseconds: number | null = null;
   lastSetKey: string | null = null;
   lastSetValue: string | null = null;
 
@@ -125,21 +125,19 @@ class MemoryRedisClient {
     return Promise.resolve(deleted ? 1 : 0);
   }
 
-  // These tests never use a second attempt, so the fake does not count attempts.
-  eval(_script: string, options: { keys: string[] }): Promise<unknown> {
-    return Promise.resolve(this.records.get(options.keys[0] ?? "") ?? null);
-  }
+  // Only the create script has arguments. These tests never use a second attempt,
+  // so the fake does not count attempts.
+  eval(_script: string, options: { arguments: string[]; keys: string[] }): Promise<unknown> {
+    const [key = ""] = options.keys;
+    const [value, expiration] = options.arguments;
+    if (value !== undefined) {
+      this.lastExpirationMilliseconds = Number(expiration);
+      this.lastSetKey = key;
+      this.lastSetValue = value;
+      this.records.set(key, value);
+    }
 
-  set(
-    key: string,
-    value: string,
-    options: { expiration: { type: "EX"; value: number } }
-  ): Promise<unknown> {
-    this.lastExpirationSeconds = options.expiration.value;
-    this.lastSetKey = key;
-    this.lastSetValue = value;
-    this.records.set(key, value);
-    return Promise.resolve("OK");
+    return Promise.resolve(this.records.get(key) ?? null);
   }
 }
 

@@ -83,9 +83,15 @@ class MemoryRedisClient implements RedisStoreClient {
     return Promise.resolve(deleted ? 1 : 0);
   }
 
-  // Does in memory what the takeAttempt script of @otp-service/redis-store does in Redis.
-  eval(_script: string, options: { keys: string[] }): Promise<unknown> {
+  // Does in memory what the two scripts of @otp-service/redis-store do in Redis, without the expiry.
+  eval(_script: string, options: { arguments: string[]; keys: string[] }): Promise<unknown> {
     const key = options.keys[0] ?? "";
+    const [newValue] = options.arguments;
+    if (newValue !== undefined) {
+      this.records.set(key, newValue);
+      return Promise.resolve("OK");
+    }
+
     const value = this.records.get(key);
     if (value === undefined) {
       return Promise.resolve(null);
@@ -95,16 +101,6 @@ class MemoryRedisClient implements RedisStoreClient {
     record.attemptsRemaining = Math.max(0, record.attemptsRemaining - 1);
     this.records.set(key, JSON.stringify(record));
     return Promise.resolve(value);
-  }
-
-  set(
-    key: string,
-    value: string,
-    options: { expiration: { type: "EX"; value: number } }
-  ): Promise<unknown> {
-    void options;
-    this.records.set(key, value);
-    return Promise.resolve("OK");
   }
 }
 

@@ -1,32 +1,46 @@
 import { randomUUID } from "node:crypto";
 
 import * as fc from "fast-check";
+import { Redis as IoRedis } from "ioredis";
 import { createClient } from "redis";
+import { createClient as createClientV4 } from "redis-v4";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createOtpService, hmacOtpSigner } from "../../packages/core/src/index.js";
-import { createRedisChallengeStore } from "../../packages/redis-store/src/index.js";
+import { createRedisChallengeStore, type RedisStoreClient } from "../../packages/redis-store/src/index.js";
 import { testChallengeStoreContract } from "../support/challenge-store-contract.js";
 
 // Atomicity is a property of the Redis server, so a fake client cannot test it.
 // For a local run: REDIS_URL=redis://localhost:6379 pnpm test. CI never skips these tests.
 const url = process.env.REDIS_URL;
+const serverUrl = url ?? "redis://localhost:6379";
 
 describe.skipIf(url === undefined && process.env.CI === undefined)("core + redis-store with a real Redis", () => {
   const keyPrefix = `otp-test:${randomUUID()}`;
-  const clients = Array.from({ length: 4 }, () => createClient(url === undefined ? {} : { url }));
-  const stores = clients.map((client) => createRedisChallengeStore({ client, keyPrefix }));
-  const [redis] = clients as [(typeof clients)[number]];
+  const redis = createClient({ url: serverUrl });
+  const redisV4 = createClientV4({ url: serverUrl });
+  const ioredis = new IoRedis(serverUrl, { lazyConnect: true });
+  // The same wrapper as in packages/redis-store/README.md.
+  const ioredisClient: RedisStoreClient = {
+    del: (key) => ioredis.del(key),
+    eval: (script, { arguments: args, keys }) => ioredis.eval(script, keys.length, ...keys, ...args)
+  };
+  const drivers: Array<[string, RedisStoreClient]> = [
+    ["redis", redis],
+    ["redis v4", redisV4],
+    ["ioredis", ioredisClient]
+  ];
+  const stores = drivers.map(([, client]) => createRedisChallengeStore({ client, keyPrefix }));
   let turn = 0;
 
-  // Uses the connections in turn, so parallel calls reach Redis on different connections.
+  // Uses the drivers in turn, so parallel calls reach Redis on different connections.
   const nextStore = () => {
     turn += 1;
     return stores[turn % stores.length] as (typeof stores)[number];
   };
 
   beforeAll(async () => {
-    await Promise.all(clients.map((client) => client.connect()));
+    await Promise.all([redis.connect(), redisV4.connect(), ioredis.connect()]);
   });
 
   afterAll(async () => {
@@ -35,7 +49,7 @@ describe.skipIf(url === undefined && process.env.CI === undefined)("core + redis
         await redis.del(keys);
       }
     }
-    await Promise.all(clients.map((client) => client.close()));
+    await Promise.all([redis.close(), redisV4.quit(), ioredis.quit()]);
   });
 
   testChallengeStoreContract(nextStore);
@@ -82,9 +96,10 @@ describe.skipIf(url === undefined && process.env.CI === undefined)("core + redis
     );
   });
 
-  it("does not extend the expiry when an attempt is used", async () => {
+  it.each(drivers)("sets an expiry with %s, and does not extend it when an attempt is used", async (_name, client) => {
+    const store = createRedisChallengeStore({ client, keyPrefix });
     const challengeId = randomUUID();
-    await nextStore().create({
+    await store.create({
       attemptsRemaining: 3,
       challengeId,
       channel: "sms",
@@ -95,10 +110,12 @@ describe.skipIf(url === undefined && process.env.CI === undefined)("core + redis
       recipient: "+15551234567"
     });
     const key = `${keyPrefix}:${challengeId}`;
-    expect(await redis.ttl(key)).toBeGreaterThan(590);
+    const fullTtl = await redis.ttl(key);
+    expect(fullTtl).toBeGreaterThan(590);
+    expect(fullTtl).toBeLessThanOrEqual(600);
     await redis.expire(key, 60);
 
-    await nextStore().takeAttempt(challengeId);
+    await store.takeAttempt(challengeId);
 
     const ttl = await redis.ttl(key);
     expect(ttl).toBeGreaterThan(0);

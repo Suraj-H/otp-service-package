@@ -1,10 +1,14 @@
 import type { ChallengeRecord, ChallengeStore, OtpChannel } from "@otp-service/core";
 
-/** The commands this store needs. A node-redis client fits as is. Wrap other clients. */
+/**
+ * The commands this store needs. A node-redis client fits as is. Wrap other clients.
+ *
+ * There is no `set` here on purpose. Each client passes the expiry in its own way, and node-redis v4
+ * ignores the option names of v5 without an error, so keys never expired.
+ */
 export interface RedisStoreClient {
   del(key: string): Promise<number>;
   eval(script: string, options: { arguments: string[]; keys: string[] }): Promise<unknown>;
-  set(key: string, value: string, options: { expiration: { type: "EX"; value: number } }): Promise<unknown>;
 }
 
 export interface CreateRedisChallengeStoreOptions {
@@ -23,6 +27,8 @@ interface SerializedChallengeRecord {
   purpose: string;
   recipient: string;
 }
+
+const CREATE_SCRIPT = "return redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2])";
 
 /**
  * Takes one attempt and returns the value from before the change. Redis runs a script as one atomic step.
@@ -51,11 +57,10 @@ export function createRedisChallengeStore(
 
   return {
     async create(record) {
-      await options.client.set(toRedisKey(keyPrefix, record.challengeId), serializeRecord(record), {
-        expiration: {
-          type: "EX",
-          value: ttlSecondsFrom(record.expiresAt, clock)
-        }
+      const ttlMilliseconds = record.expiresAt.getTime() - clock().getTime();
+      await options.client.eval(CREATE_SCRIPT, {
+        arguments: [serializeRecord(record), String(ttlMilliseconds)],
+        keys: [toRedisKey(keyPrefix, record.challengeId)]
       });
     },
 
@@ -153,9 +158,4 @@ function serializeRecord(record: ChallengeRecord): string {
 
 function toRedisKey(keyPrefix: string, challengeId: string): string {
   return `${keyPrefix}:${challengeId}`;
-}
-
-function ttlSecondsFrom(expiresAt: Date, clock: () => Date): number {
-  const millisecondsRemaining = expiresAt.getTime() - clock().getTime();
-  return Math.max(0, Math.ceil(millisecondsRemaining / 1000));
 }
