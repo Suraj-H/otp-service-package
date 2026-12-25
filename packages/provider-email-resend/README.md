@@ -36,6 +36,10 @@ const delivery = createResendEmailProvider({
 
 See **`CreateResendEmailProviderOptions`** in **`dist/index.d.ts`** for full fields (subject template, etc.).
 
+## Recipient format
+
+The recipient must be one plain address, for example `user@example.com`. `Name <user@example.com>`, lists and non-ASCII addresses give `INVALID_RECIPIENT`, and nothing is sent. Write an international domain in its ASCII form (`xn--…`).
+
 ## Security
 
 - Store **`apiKey`** in secrets, never in client-side code.

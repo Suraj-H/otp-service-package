@@ -40,7 +40,7 @@ expect(delivery.lastRequest().otp).toBe("123456");
 
 | Export | Purpose |
 |--------|---------|
-| `InMemoryChallengeStore` | Volatile `ChallengeStore` |
+| `InMemoryChallengeStore` | Volatile `ChallengeStore`. It applies the send limit too. Pass a clock to control its window |
 | `RecordingDelivery` | Captures `DeliveryRequest[]` / `lastRequest()` |
 | `createDeterministicOtpGenerator` | Predictable OTP sequence |
 | `createFixedClock` | Time-dependent tests |

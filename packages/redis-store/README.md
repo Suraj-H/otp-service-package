@@ -1,6 +1,6 @@
 # @otp-service/redis-store
 
-Redis-backed implementation of [`@otp-service/core`](https://www.npmjs.com/package/@otp-service/core) **`ChallengeStore`** for OTP challenge records (create, take an attempt, delete).
+Redis-backed implementation of [`@otp-service/core`](https://www.npmjs.com/package/@otp-service/core) **`ChallengeStore`** for OTP challenge records (create, take an attempt, delete) and for the send limit.
 
 **ESM only** · **Node.js ≥ 22** · **License:** MIT
 
@@ -40,7 +40,9 @@ const client: RedisStoreClient = {
 };
 ```
 
-`eval` must send the script to Redis. Do not replace it with a separate read and write: the attempt limit needs one atomic step.
+`eval` must send the script to Redis. Do not replace it with a separate read and write: the limits need one atomic step.
+
+The store uses the keys `<keyPrefix>:*` for challenges and `<keyPrefix>-sends:*` for the send limit. If you use a Redis ACL, allow both. All keys expire.
 
 ## Exports
 

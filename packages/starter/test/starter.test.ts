@@ -39,6 +39,7 @@ describe("@otp-service/starter", () => {
       expiresAt: new Date("2026-04-04T10:10:00.000Z"),
       status: "CHALLENGE_CREATED"
     });
+    expect(redis.lastSendLimit).toEqual(["3", "600000"]);
     expect(redis.lastSetKey).toBe("starter:starter-sms");
     const persisted = JSON.parse(redis.lastSetValue ?? "{}") as Record<string, unknown>;
     expect(persisted.otpHash).not.toBe("123456");
@@ -65,6 +66,7 @@ describe("@otp-service/starter", () => {
       clock: () => new Date("2026-04-04T10:00:00.000Z"),
       otpGenerator: () => "654321",
       policy: {
+        sendLimit: false,
         ttlSeconds: 120
       },
       redis: {
@@ -84,7 +86,8 @@ describe("@otp-service/starter", () => {
       recipient: "alice@example.com"
     });
 
-    expect(challenge.expiresAt).toEqual(new Date("2026-04-04T10:02:00.000Z"));
+    expect(challenge).toMatchObject({ expiresAt: new Date("2026-04-04T10:02:00.000Z") });
+    expect(redis.lastSendLimit).toBeNull();
     expect(redis.lastExpirationMilliseconds).toBe(120_000);
     expect(resend.lastPayload).toMatchObject({
       from: "no-reply@example.com",
@@ -98,6 +101,7 @@ describe("@otp-service/starter", () => {
     expect(DEFAULT_OTP_POLICY).toEqual({
       maxVerifyAttempts: 3,
       otpLength: 6,
+      sendLimit: { maxSends: 3, windowSeconds: 600 },
       ttlSeconds: 600
     });
 
@@ -108,6 +112,7 @@ describe("@otp-service/starter", () => {
     ).toEqual({
       maxVerifyAttempts: 5,
       otpLength: 6,
+      sendLimit: { maxSends: 3, windowSeconds: 600 },
       ttlSeconds: 600
     });
   });
@@ -115,6 +120,7 @@ describe("@otp-service/starter", () => {
 
 class MemoryRedisClient {
   lastExpirationMilliseconds: number | null = null;
+  lastSendLimit: string[] | null = null;
   lastSetKey: string | null = null;
   lastSetValue: string | null = null;
 
@@ -125,10 +131,15 @@ class MemoryRedisClient {
     return Promise.resolve(deleted ? 1 : 0);
   }
 
-  // Only the create script has arguments. These tests never use a second attempt,
+  // Of the challenge scripts, only create has arguments. These tests never use a second attempt,
   // so the fake does not count attempts.
   eval(_script: string, options: { arguments: string[]; keys: string[] }): Promise<unknown> {
     const [key = ""] = options.keys;
+    if (key.includes("-sends:")) {
+      this.lastSendLimit = options.arguments;
+      return Promise.resolve(0);
+    }
+
     const [value, expiration] = options.arguments;
     if (value !== undefined) {
       this.lastExpirationMilliseconds = Number(expiration);

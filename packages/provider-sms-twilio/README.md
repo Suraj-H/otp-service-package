@@ -37,6 +37,10 @@ const delivery = createTwilioSmsProvider({
 
 See **`CreateTwilioSmsProviderOptions`** in **`dist/index.d.ts`** for details.
 
+## Recipient format
+
+The recipient must be an E.164 number, for example `+15551234567`: a `+`, the country code and the number, without spaces or punctuation. Other formats give `INVALID_RECIPIENT`, and nothing is sent. Convert user input before you call `generateChallenge`.
+
 ## Security
 
 - Keep **`authToken`** server-side only.

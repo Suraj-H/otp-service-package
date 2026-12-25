@@ -28,6 +28,8 @@ const providers = {
     })
 };
 
+const recipients = { email: "user@example.com", sms: "+15551234567" };
+
 const anyJson = fc.oneof(
   fc.jsonValue(),
   fc.record({ id: fc.string(), sid: fc.string() }),
@@ -73,7 +75,7 @@ describe.each(["sms", "email"] as const)("generateChallenge with the %s provider
         });
 
         const error: unknown = await service
-          .generateChallenge({ channel, purpose: "LOGIN", recipient: "recipient" })
+          .generateChallenge({ channel, purpose: "LOGIN", recipient: recipients[channel] })
           .then(() => null, (reason: unknown) => reason);
 
         const rejected = result.kind !== "network error" && result.status >= 300;

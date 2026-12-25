@@ -44,7 +44,7 @@ describe.skipIf(url === undefined && process.env.CI === undefined)("core + redis
   });
 
   afterAll(async () => {
-    for await (const keys of redis.scanIterator({ MATCH: `${keyPrefix}:*` })) {
+    for await (const keys of redis.scanIterator({ MATCH: `${keyPrefix}*` })) {
       if (keys.length > 0) {
         await redis.del(keys);
       }
@@ -61,11 +61,13 @@ describe.skipIf(url === undefined && process.env.CI === undefined)("core + redis
         fc.array(fc.constantFrom("123456", "000000"), { maxLength: 50, minLength: 1 }),
         async (maxVerifyAttempts, guesses) => {
           const signer = hmacOtpSigner({ secret: "redis-secret" });
+          const challengeId = randomUUID();
           let comparisons = 0;
           const service = createOtpService({
+            challengeIdGenerator: () => challengeId,
             delivery: { sendChallenge: () => Promise.resolve() },
             otpGenerator: () => "123456",
-            policy: { maxVerifyAttempts, otpLength: 6, ttlSeconds: 600 },
+            policy: { maxVerifyAttempts, otpLength: 6, sendLimit: false, ttlSeconds: 600 },
             signer: {
               hash: (otp) => signer.hash(otp),
               verify: (otp, otpHash) => {
@@ -76,10 +78,11 @@ describe.skipIf(url === undefined && process.env.CI === undefined)("core + redis
             store: {
               create: (record) => nextStore().create(record),
               delete: (id) => nextStore().delete(id),
-              takeAttempt: (id) => nextStore().takeAttempt(id)
+              takeAttempt: (id) => nextStore().takeAttempt(id),
+              takeSend: (...input) => nextStore().takeSend(...input)
             }
           });
-          const { challengeId } = await service.generateChallenge({
+          await service.generateChallenge({
             channel: "sms",
             purpose: "LOGIN",
             recipient: "+15551234567"
@@ -120,6 +123,19 @@ describe.skipIf(url === undefined && process.env.CI === undefined)("core + redis
     const ttl = await redis.ttl(key);
     expect(ttl).toBeGreaterThan(0);
     expect(ttl).toBeLessThanOrEqual(60);
+  });
+
+  it.each(drivers)("limits sends with %s, and lets the send times expire", async (_name, client) => {
+    const store = createRedisChallengeStore({ client, keyPrefix });
+    const key = randomUUID();
+
+    await expect(store.takeSend(key, 2, 600_000)).resolves.toBe(0);
+    await expect(store.takeSend(key, 2, 600_000)).resolves.toBe(0);
+    await expect(store.takeSend(key, 2, 600_000)).resolves.toBeGreaterThan(590_000);
+
+    const redisKey = `${keyPrefix}-sends:${key}`;
+    expect(await redis.lLen(redisKey)).toBe(2);
+    expect(await redis.pTTL(redisKey)).toBeGreaterThan(590_000);
   });
 
   it("rejects a record that it cannot count, instead of giving a free attempt", async () => {

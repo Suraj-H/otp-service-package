@@ -59,6 +59,7 @@ describe("@otp-service/core", () => {
   it("verifies a valid OTP and deletes the stored challenge", async () => {
     const store = new InMemoryChallengeStore();
     const service = createOtpService({
+      challengeIdGenerator: () => "challenge-1",
       delivery: new RecordingDelivery(),
       otpGenerator: () => "123456",
       policy: {
@@ -70,22 +71,22 @@ describe("@otp-service/core", () => {
       store
     });
 
-    const challenge = await service.generateChallenge({
+    await service.generateChallenge({
       channel: "email",
       purpose: "VERIFY_EMAIL",
       recipient: "alice@example.com"
     });
 
     const result = await service.verifyChallenge({
-      challengeId: challenge.challengeId,
+      challengeId: "challenge-1",
       otp: "123456"
     });
 
     expect(result).toEqual({
-      challengeId: challenge.challengeId,
+      challengeId: "challenge-1",
       status: "VERIFIED"
     });
-    expect(await store.get(challenge.challengeId)).toBeNull();
+    expect(await store.get("challenge-1")).toBeNull();
   });
 
   it("returns INVALID for an incorrect OTP and decrements attempts", async () => {
@@ -377,6 +378,11 @@ class InMemoryChallengeStore implements ChallengeStore {
     const before = structuredClone(record);
     record.attemptsRemaining = Math.max(0, record.attemptsRemaining - 1);
     return Promise.resolve(before);
+  }
+
+  // tests/invariants/send-limit.test.ts covers the send limit.
+  takeSend(): Promise<number> {
+    return Promise.resolve(0);
   }
 }
 

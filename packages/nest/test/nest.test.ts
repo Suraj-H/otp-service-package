@@ -42,11 +42,12 @@ describe("@otp-service/nest", () => {
 
     const controller = moduleRef.get(ControllerClass);
 
-    const generateResult = await controller.generateChallenge({
-      channel: "sms",
-      purpose: "LOGIN",
-      recipient: "+15551234567"
-    });
+    const statusCodes: number[] = [];
+    const response = { header: () => undefined, status: (statusCode: number) => statusCodes.push(statusCode) };
+    const generateResult = await controller.generateChallenge(
+      { channel: "sms", purpose: "LOGIN", recipient: "+15551234567" },
+      response
+    );
 
     expect(generateResult).toEqual({
       challengeId: "challenge-nest",
@@ -55,12 +56,8 @@ describe("@otp-service/nest", () => {
     });
     expect(delivery.lastRequest().otp).toBe("123456");
 
-    const statusCodes: number[] = [];
     await expect(
-      controller.verifyChallenge(
-        { challengeId: "challenge-nest", otp: "123456" },
-        { status: (statusCode) => statusCodes.push(statusCode) }
-      )
+      controller.verifyChallenge({ challengeId: "challenge-nest", otp: "123456" }, response)
     ).resolves.toEqual({
       challengeId: "challenge-nest",
       status: "VERIFIED"
@@ -92,11 +89,10 @@ describe("@otp-service/nest", () => {
     const controller = moduleRef.get(ControllerClass);
 
     await expect(
-      controller.generateChallenge({
-        channel: "push",
-        purpose: "LOGIN",
-        recipient: "+15551234567"
-      })
+      controller.generateChallenge(
+        { channel: "push", purpose: "LOGIN", recipient: "+15551234567" },
+        { header: () => undefined, status: () => undefined }
+      )
     ).rejects.toBeInstanceOf(UnprocessableEntityException);
   });
 });
