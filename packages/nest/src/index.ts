@@ -85,7 +85,7 @@ export function createOtpController(pathPrefix = "otp"): NestOtpControllerClass 
     }
   }
 
-  return OtpController as NestOtpControllerClass;
+  return OtpController;
 }
 
 function mapGenerateChallengeBody(body: unknown): GenerateChallengeInput {
