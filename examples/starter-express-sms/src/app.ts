@@ -83,8 +83,18 @@ class MemoryRedisClient implements RedisStoreClient {
     return Promise.resolve(deleted ? 1 : 0);
   }
 
-  get(key: string): Promise<string | null> {
-    return Promise.resolve(this.records.get(key) ?? null);
+  // Does in memory what the takeAttempt script of @otp-service/redis-store does in Redis.
+  eval(_script: string, options: { keys: string[] }): Promise<unknown> {
+    const key = options.keys[0] ?? "";
+    const value = this.records.get(key);
+    if (value === undefined) {
+      return Promise.resolve(null);
+    }
+
+    const record = JSON.parse(value) as { attemptsRemaining: number };
+    record.attemptsRemaining = Math.max(0, record.attemptsRemaining - 1);
+    this.records.set(key, JSON.stringify(record));
+    return Promise.resolve(value);
   }
 
   set(

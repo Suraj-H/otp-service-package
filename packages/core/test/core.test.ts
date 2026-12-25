@@ -350,9 +350,8 @@ class InMemoryChallengeStore implements ChallengeStore {
     return Promise.resolve();
   }
 
-  delete(challengeId: string): Promise<void> {
-    this.records.delete(challengeId);
-    return Promise.resolve();
+  delete(challengeId: string): Promise<boolean> {
+    return Promise.resolve(this.records.delete(challengeId));
   }
 
   get(challengeId: string): Promise<ChallengeRecord | null> {
@@ -369,9 +368,15 @@ class InMemoryChallengeStore implements ChallengeStore {
     return structuredClone(record);
   }
 
-  update(record: ChallengeRecord): Promise<void> {
-    this.records.set(record.challengeId, structuredClone(record));
-    return Promise.resolve();
+  takeAttempt(challengeId: string): Promise<ChallengeRecord | null> {
+    const record = this.records.get(challengeId);
+    if (record === undefined) {
+      return Promise.resolve(null);
+    }
+
+    const before = structuredClone(record);
+    record.attemptsRemaining = Math.max(0, record.attemptsRemaining - 1);
+    return Promise.resolve(before);
   }
 }
 

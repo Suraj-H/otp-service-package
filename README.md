@@ -35,7 +35,7 @@ You might expect a single install like `npm install otp-service`. This repo deli
 
 1. **HTTP** — Your app exposes routes (e.g. `POST /otp/generate`, `POST /otp/verify`).
 2. **Framework package** (`@otp-service/express` / `fastify` / `nest`) — Parses JSON bodies, calls into the typed API, maps validation errors to HTTP status codes.
-3. **`OtpService` (`@otp-service/core`)** — Single orchestration object: **`generateChallenge`** (create record, hash OTP, call delivery) and **`verifyChallenge`** (load record, check TTL/attempts, compare OTP hash).
+3. **`OtpService` (`@otp-service/core`)** — Single orchestration object: **`generateChallenge`** (create record, hash OTP, call delivery) and **`verifyChallenge`** (use one attempt, check TTL/attempts, compare OTP hash).
 4. **Challenge store** — Persists **hashed** state (never plaintext OTP in the DB). Implement yourself or use **`@otp-service/redis-store`** with a Redis client.
 5. **Delivery** — Sends the plaintext OTP to the user. Implement yourself or use **`@otp-service/provider-sms-twilio`** / **`provider-email-resend`** with an HTTP client (`fetch` in production).
 
@@ -75,7 +75,7 @@ Plain-English picture of what happens end to end. The HTTP layer just forwards J
 
 **When someone asks for a code:** your API receives who they are (recipient), how to reach them (channel), and why (purpose). The service creates a fresh challenge id, generates a short code, and turns that code into a **hash** using your signing secret. It **writes** a small record to the store: the hash, expiry time, how many guesses are allowed, plus channel, purpose, and recipient. The **readable code is not stored**—only the hash. It then tells the provider to send the real code by SMS or email. The flow saves first, then sends, so a partial failure after send still leaves something consistent to verify against. If the provider reports a definitive “this will never work” failure, the stored challenge is removed so users are not stuck with a code that never arrived. The API answers with the challenge id and expiry—not the digits.
 
-**When someone submits a code:** your API receives the challenge id and what they typed. The service **reads** the record from the store. If there is no row, or the clock says it is past expiry, you treat it as **expired** (and clear stale rows when applicable). If they are out of guesses, you refuse and drop the record. Otherwise you compare their input to the stored hash in a timing-safe way. A **correct** code succeeds once: you **delete** the challenge immediately so the same code cannot be used again. A **wrong** code consumes one attempt; you update the remaining count, or lock out after the last failure. Independently, Redis-style storage also **expires keys** when the TTL runs out.
+**When someone submits a code:** your API receives the challenge id and what they typed. The service **uses one attempt and reads** the record in one atomic step. If there is no row, or the clock says it is past expiry, you treat it as **expired** (and clear stale rows when applicable). If they are out of guesses, you refuse until the challenge expires. Otherwise you compare their input to the stored hash in a timing-safe way. A **correct** code succeeds once: you **delete** the challenge immediately, and only the request that deletes it succeeds. A **wrong** code has already used its attempt; you report the remaining count, or lock out after the last failure. Because the attempt is used **before** the comparison, parallel requests cannot pass the limit (see [docs/invariants.md](docs/invariants.md)). Independently, Redis-style storage also **expires keys** when the TTL runs out.
 
 ### Sequence (system view)
 
@@ -98,13 +98,13 @@ sequenceDiagram
 
   C->>API: POST verify challengeId, otp
   API->>S: verifyChallenge(input)
-  S->>R: GET challenge
+  S->>R: take one attempt (atomic)
   R-->>S: record (otpHash, attempts, expiresAt)
   alt valid OTP
     S->>R: DEL challenge
+    R-->>S: 1 (only for the first request)
     S-->>API: VERIFIED
   else wrong OTP
-    S->>R: SET updated attempts
     S-->>API: INVALID or ATTEMPTS_EXCEEDED
   end
   API-->>C: JSON result
@@ -231,6 +231,7 @@ pnpm version-packages
 | Starter (Redis + provider + framework)    | [starter-quickstart.md](docs/guides/starter-quickstart.md)                                                                                  |
 | Assemble core + store + delivery yourself | [direct-package-setup.md](docs/guides/direct-package-setup.md)                                                                              |
 | Security (secrets, hashing, storage)      | [security.md](docs/guides/security.md)                                                                                                      |
+| Invariants, proof and assumptions         | [invariants.md](docs/invariants.md)                                                                                                         |
 | Express / Fastify / Nest                  | [express.md](docs/guides/frameworks/express.md), [fastify.md](docs/guides/frameworks/fastify.md), [nest.md](docs/guides/frameworks/nest.md) |
 | Publishing & npm scope                    | [publishing.md](docs/publishing.md)                                                                                                         |
 | Architecture decisions                    | [docs/decisions/](docs/decisions/)                                                                                                          |

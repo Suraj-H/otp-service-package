@@ -17,7 +17,8 @@ Persistent context for AI assistants (Level 1). For task-scoped detail, load **o
 pnpm install
 pnpm lint
 pnpm typecheck
-pnpm test
+pnpm test                                       # skips the real-Redis tests
+REDIS_URL=redis://localhost:6379 pnpm test      # runs all tests (CI does this)
 pnpm test:coverage
 pnpm build
 pnpm verify:publishability
@@ -30,12 +31,14 @@ Scoped: `pnpm --filter @otp-service/<package> test`
 - **`packages/*`** — publishable `@otp-service/*` packages (root `package.json` is **private**)
 - **`examples/*`** — sample apps (workspace members)
 - **`tests/integration/`** — cross-package tests
+- **`tests/invariants/`** — exhaustive and property tests for [docs/invariants.md](docs/invariants.md)
 - **`scripts/`** — publishability + repo maintenance
 - **`docs/`** — specs, plans, guides, ADRs, release checklist
 
 ## Conventions
 
 - **OTP security:** no plaintext OTPs in persisted store; hashing via core signer (see [docs/guides/security.md](docs/guides/security.md))
+- **Atomic verify:** `ChallengeStore.takeAttempt` and `delete` must be atomic; read [docs/invariants.md](docs/invariants.md) before you change them
 - **Framework packages** wrap core — **no duplicated** OTP lifecycle business logic in Express/Fastify/Nest
 - **Imports:** match existing style; extend existing patterns before inventing new ones
 - **Hooks:** Husky + lint-staged run `eslint --fix` on staged `.ts` / `.mjs` (`git commit --no-verify` to skip once)

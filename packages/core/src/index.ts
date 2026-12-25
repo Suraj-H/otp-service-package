@@ -13,11 +13,21 @@ export interface ChallengeRecord {
   recipient: string;
 }
 
+/**
+ * Challenge persistence. `delete` and `takeAttempt` must each be one atomic step in the backing
+ * store. The attempt limit and single use of an OTP depend on it (see docs/invariants.md).
+ * A separate read followed by a write is not atomic.
+ */
 export interface ChallengeStore {
   create(record: ChallengeRecord): Promise<void>;
-  delete(challengeId: string): Promise<void>;
-  get(challengeId: string): Promise<ChallengeRecord | null>;
-  update(record: ChallengeRecord): Promise<void>;
+  /** Resolves to true only for the one call that removed the record. */
+  delete(challengeId: string): Promise<boolean>;
+  /**
+   * Uses one attempt and resolves to the record as it was before the call, or null if there is none.
+   * `attemptsRemaining: 0` in the result means that no attempt was left to use.
+   * Must not create a missing record, go below zero, or change the expiry.
+   */
+  takeAttempt(challengeId: string): Promise<ChallengeRecord | null>;
 }
 
 export interface DeliveryRequest {
@@ -163,7 +173,8 @@ export function createOtpService(options: CreateOtpServiceOptions): OtpService {
     async verifyChallenge(input) {
       validateVerifyChallengeInput(input);
 
-      const record = await options.store.get(input.challengeId);
+      // Pay for the attempt before the comparison, so parallel calls cannot share one attempt.
+      const record = await options.store.takeAttempt(input.challengeId);
       if (record === null) {
         return {
           challengeId: input.challengeId,
@@ -179,8 +190,9 @@ export function createOtpService(options: CreateOtpServiceOptions): OtpService {
         };
       }
 
+      // Keep the used-up record until it expires. A parallel call that took the last attempt
+      // with the correct OTP can still need it.
       if (record.attemptsRemaining <= 0) {
-        await options.store.delete(record.challengeId);
         return {
           challengeId: record.challengeId,
           status: "ATTEMPTS_EXCEEDED"
@@ -188,28 +200,22 @@ export function createOtpService(options: CreateOtpServiceOptions): OtpService {
       }
 
       if (options.signer.verify(input.otp, record.otpHash)) {
-        await options.store.delete(record.challengeId);
+        // Only the call that removes the record wins. For the others, the OTP is already used.
+        const isFirstUse = await options.store.delete(record.challengeId);
         return {
           challengeId: record.challengeId,
-          status: "VERIFIED"
+          status: isFirstUse ? "VERIFIED" : "EXPIRED"
         };
       }
 
       const attemptsRemaining = record.attemptsRemaining - 1;
-      const nextRecord: ChallengeRecord = {
-        ...record,
-        attemptsRemaining
-      };
-
-      if (attemptsRemaining <= 0) {
-        await options.store.update(nextRecord);
+      if (attemptsRemaining === 0) {
         return {
           challengeId: record.challengeId,
           status: "ATTEMPTS_EXCEEDED"
         };
       }
 
-      await options.store.update(nextRecord);
       return {
         attemptsRemaining,
         challengeId: record.challengeId,

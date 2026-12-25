@@ -13,11 +13,11 @@ export class InMemoryChallengeStore implements ChallengeStore {
     return Promise.resolve();
   }
 
-  delete(challengeId: string): Promise<void> {
-    this.records.delete(challengeId);
-    return Promise.resolve();
+  delete(challengeId: string): Promise<boolean> {
+    return Promise.resolve(this.records.delete(challengeId));
   }
 
+  /** Reads a record for test assertions. Not part of `ChallengeStore`. */
   get(challengeId: string): Promise<ChallengeRecord | null> {
     const record = this.records.get(challengeId);
     return Promise.resolve(record ? structuredClone(record) : null);
@@ -40,9 +40,16 @@ export class InMemoryChallengeStore implements ChallengeStore {
     this.records.clear();
   }
 
-  update(record: ChallengeRecord): Promise<void> {
-    this.records.set(record.challengeId, structuredClone(record));
-    return Promise.resolve();
+  // Atomic: there is no await between the read and the write.
+  takeAttempt(challengeId: string): Promise<ChallengeRecord | null> {
+    const record = this.records.get(challengeId);
+    if (record === undefined) {
+      return Promise.resolve(null);
+    }
+
+    const before = structuredClone(record);
+    record.attemptsRemaining = Math.max(0, record.attemptsRemaining - 1);
+    return Promise.resolve(before);
   }
 }
 

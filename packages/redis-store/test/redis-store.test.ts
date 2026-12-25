@@ -53,7 +53,7 @@ describe("@otp-service/redis-store", () => {
 
     const store = createRedisChallengeStore({ client });
 
-    await expect(store.get("challenge-123")).resolves.toEqual({
+    await expect(store.takeAttempt("challenge-123")).resolves.toEqual({
       attemptsRemaining: 2,
       channel: "email",
       challengeId: "challenge-123",
@@ -65,44 +65,29 @@ describe("@otp-service/redis-store", () => {
     });
   });
 
-  it("deletes the key instead of updating when the challenge has already expired", async () => {
-    const client = new FakeRedisClient();
-    const store = createRedisChallengeStore({
-      client,
-      clock: () => new Date("2026-04-04T10:00:02.000Z")
-    });
-
-    await store.update(exampleRecord({ expiresAt: new Date("2026-04-04T10:00:01.000Z") }));
-
-    expect(client.deletedKeys).toEqual(["otp:challenge:challenge-123"]);
-    expect(client.lastSet).toBeNull();
-  });
-
   it("rejects malformed Redis payloads instead of trusting them", async () => {
     const client = new FakeRedisClient();
     client.data.set("otp:challenge:challenge-123", "{\"challengeId\":123}");
 
     const store = createRedisChallengeStore({ client });
 
-    await expect(store.get("challenge-123")).rejects.toThrow(
+    await expect(store.takeAttempt("challenge-123")).rejects.toThrow(
       "Redis challenge record attemptsRemaining must be an integer."
     );
   });
 });
 
+/** Covers only serialization. tests/integration/core-redis.test.ts runs the script on a real Redis. */
 class FakeRedisClient implements RedisStoreClient {
   readonly data = new Map<string, string>();
-  readonly deletedKeys: string[] = [];
   lastSet: { key: string; options: { expiration: { type: "EX"; value: number } }; value: string } | null = null;
 
   del(key: string): Promise<number> {
-    this.deletedKeys.push(key);
-    const deleted = this.data.delete(key) ? 1 : 0;
-    return Promise.resolve(deleted);
+    return Promise.resolve(this.data.delete(key) ? 1 : 0);
   }
 
-  get(key: string): Promise<string | null> {
-    return Promise.resolve(this.data.get(key) ?? null);
+  eval(_script: string, options: { keys: string[] }): Promise<unknown> {
+    return Promise.resolve(this.data.get(options.keys[0] ?? "") ?? null);
   }
 
   set(
